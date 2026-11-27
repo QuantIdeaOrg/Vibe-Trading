@@ -40,7 +40,8 @@
       "pixelOffice": "調査タスクを計画・割り当てます。割り当てでは実行は始まりません。役職はラベルであり、取引権限を付与しません。",
       "paperTrading": "仮想資金で日次取引を検証します。証券会社へ注文は送りません。現金配当を含まず、総収益ではありません。",
       "researchArtifacts": "証拠に基づく分析をセッション間で保存して再利用します。",
-      "researchLab": "取引コスト、固定パラメータによるサンプル外成績、ファクター定義と保存済み証拠を検証します。"
+      "researchLab": "取引コスト、固定パラメータによるサンプル外成績、ファクター定義と保存済み証拠を検証します。",
+      "dataCatalog": "See which data sources are available and what markets and intervals each covers."
     },
     "instructions": {
       "reports": "まずアシスタントに戦略のバックテストを依頼し、ここで結果を開きます。会話で作成した PDF などは元の会話からダウンロードします。",
@@ -54,7 +55,8 @@
       "pixelOffice": "調査タスクを計画・割り当てます。割り当てでは実行は始まりません。役職はラベルであり、取引権限を付与しません。",
       "paperTrading": "確定した日足のみを使用します。戦略は前日までのデータを読み、執行日の終値で約定します。通常の取引終了から30分お待ちください。自動実行は設定されません。",
       "researchArtifacts": "過去の分析を検索し、任意のリビジョンを開くか、新しい証拠で関連リビジョンを作成します。古い結論は変更されません。",
-      "researchLab": "取引コスト、固定パラメータによるサンプル外成績、ファクター定義と保存済み証拠を検証します。"
+      "researchLab": "取引コスト、固定パラメータによるサンプル外成績、ファクター定義と保存済み証拠を検証します。",
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
     }
   },
   "layout": {
@@ -88,7 +90,8 @@
     "pixelOffice": "ピクセルオフィス",
     "paperTrading": "模擬取引",
     "researchArtifacts": "リサーチ成果物",
-    "researchLab": "リサーチラボ"
+    "researchLab": "リサーチラボ",
+    "dataCatalog": "Data Catalog"
   },
   "researchArtifacts": {
     "compareTitle": "リビジョン比較",
@@ -1188,7 +1191,10 @@
     "authentication": "認証",
     "apiKey": "APIキー",
     "tushareTokenDesc": "中国A株・先物・ファンド・マクロデータに使用します。未設定の場合、利用可能なところではAKShareにフォールバックします。",
-    "gildataTokenDesc": "任意の Gildata データ：A株の調整済み日足、香港株・指数の未調整価格、店頭投資信託の基準価額、中国のマクロ経済・公告・調査レポートツール。"
+    "gildataTokenDesc": "任意の Gildata データ：A株の調整済み日足、香港株・指数の未調整価格、店頭投資信託の基準価額、中国のマクロ経済・公告・調査レポートツール。",
+    "dataCatalogCardTitle": "Data & Sources",
+    "dataCatalogCardDesc": "Data-source credentials, capability matrix, fallback order, history downloads and row previews all live in the Data Catalog.",
+    "dataCatalogCardAction": "Open Data Catalog"
   },
   "agent": {
     "reasoningStrength": "推論強度",
@@ -1766,6 +1772,69 @@
       "scenarioBasis": "両方の戦略で完了済みリクエストと共通のスポット×IVグリッドを使用します。差分は戦略マイナス基準で、説明のみを目的とします。",
       "deltaGrid": "損益差分",
       "gridCapped": "比較グリッドは最大 {{count}} 個のスポット点を使用します。"
+    }
+  },
+  "dataCatalog": {
+    "title": "Data Catalog",
+    "description": "Lists the market data sources available on this machine, their market coverage and supported intervals, with a preview of real data rows.",
+    "loading": "Reading data source capabilities…",
+    "tabs": {
+      "credentials": "Credentials",
+      "matrix": "Capabilities",
+      "priority": "Source Priority",
+      "download": "Download & Rows",
+      "preview": "Live Preview"
+    },
+    "matrix": {
+      "sources": "Data sources",
+      "freeOnly": "{{free}} need no key · {{keyed}} require credentials",
+      "markets": "Markets",
+      "marketsHint": "routed automatically per market",
+      "intervals": "Intervals",
+      "tableTitle": "Source capabilities",
+      "tableHint": "Intervals are derived from each source's implemented mapping; they do not guarantee the provider serves the full history.",
+      "source": "Source",
+      "coveredMarkets": "Markets",
+      "supportedIntervals": "Intervals",
+      "credentials": "Credentials",
+      "intervalUnknown": "decided per call",
+      "keyRequired": "key required",
+      "noKey": "no key",
+      "channelCaveat": "Note: the history-download channel and the backtest loader channel differ. For example baostock serves 5m/15m/30m/1H on the download channel (with full grid verification) while the backtest loader only reads daily bars.",
+      "chainTitle": "Per-market fallback order",
+      "chainHint": "Automatic fetches try this order and fall back only when a source fails or returns an unusable bar. Adjust it in the second tab.",
+      "market": "Market",
+      "chain": "Attempt order"
+    },
+    "rows": {
+      "title": "Downloaded rows preview",
+      "description": "Read a completed download job and show its real chunk rows plus provenance (chunks are hash-verified).",
+      "noJob": "No completed download job yet — create and download one above first.",
+      "job": "Download job",
+      "unit": "rows",
+      "read": "Read rows",
+      "prev": "Previous",
+      "next": "Next",
+      "showing": "From row {{offset}}, {{count}} rows",
+      "provenance": "Provenance metadata"
+    },
+    "preview": {
+      "title": "Live fetch preview",
+      "description": "Fetch one window on demand and inspect real rows plus their source. No backtest, nothing persisted.",
+      "symbols": "Symbols",
+      "start": "Start date",
+      "end": "End date",
+      "interval": "Interval",
+      "source": "Source",
+      "auto": "Auto route",
+      "fetch": "Fetch",
+      "running": "Fetching…",
+      "ok": "Fetched successfully",
+      "failed": "Fetch failed",
+      "retry": "retry in {{seconds}}s",
+      "barCount": "{{count}} rows",
+      "empty": "No rows",
+      "needSymbol": "Enter at least one symbol"
     }
   },
   "alphaZoo": {

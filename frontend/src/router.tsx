@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ComponentType } from "react";
-import { createBrowserRouter } from "react-router";
+import { Navigate, createBrowserRouter } from "react-router";
 import { Layout } from "@/components/layout/Layout";
 
 const Home = lazy(() => import("@/pages/Home").then((m) => ({ default: m.Home })));
@@ -10,7 +10,6 @@ const RunDetail = lazy(() =>
 const Compare = lazy(() =>
   import("@/pages/Compare").then((m) => ({ default: m.Compare })),
 );
-const HistoryStorage = lazy(() => import("./components/settings/HistoryStorageSettings").then(m => ({ default: m.HistoryStorageSettings })));
 const Settings = lazy(() =>
   import("@/pages/Settings").then((m) => ({ default: m.Settings })),
 );
@@ -42,6 +41,9 @@ const OptionsLab = lazy(() =>
 );
 const PixelOffice = lazy(() =>
   import("@/pages/PixelOffice").then((m) => ({ default: m.PixelOffice })),
+);
+const DataCatalog = lazy(() =>
+  import("@/pages/DataCatalog").then((m) => ({ default: m.DataCatalog })),
 );
 
 function PageLoader() {
@@ -76,7 +78,8 @@ export const router = createBrowserRouter([
       { path: "/paper-trading", element: wrap(PaperTrading) },
       { path: "/portfolio", element: wrap(Portfolio) },
       { path: "/settings", element: wrap(Settings) },
-      { path: "/history-storage", element: wrap(HistoryStorage) },
+      { path: "/history-storage", element: <Navigate to="/data" replace /> },
+      { path: "/data", element: wrap(DataCatalog) },
       { path: "/runs/:runId", element: wrap(RunDetail) },
       { path: "/compare", element: wrap(Compare) },
       { path: "/correlation", element: wrap(Correlation) },

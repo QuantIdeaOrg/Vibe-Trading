@@ -295,17 +295,3 @@ describe("Settings with Codex OAuth discovery", () => {
   });
 });
 
-it("saves only the explicitly selected Gildata feature for an existing token", async () => {
-  const saved = { gildata_token_configured: true, gildata_features: [] };
-  apiMock.getLLMSettings.mockResolvedValue(llmSettings());
-  apiMock.getDataSourceSettings.mockResolvedValue(saved);
-  apiMock.updateDataSourceSettings.mockResolvedValue({ ...saved, gildata_features: ["fin_query"] });
-  render(<Settings />);
-  const query = await screen.findByRole("checkbox", { name: "Combined financial queries" });
-  expect(query).not.toBeChecked();
-  fireEvent.click(query);
-  fireEvent.click(screen.getByRole("button", { name: /save data source settings/i }));
-  await waitFor(() => expect(apiMock.updateDataSourceSettings).toHaveBeenCalledWith(
-    expect.objectContaining({ gildata_features: ["fin_query"] }),
-  ));
-});

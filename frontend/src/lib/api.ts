@@ -596,7 +596,54 @@ export interface ScanJob { id: string; state: string; total: number; completed: 
 export interface HistoryStorage { quota_bytes: number; retention_days: number; used_bytes: number; reserved_bytes: number; path: string }
 export interface HistorySpec { codes: string[]; start_date: string; end_date: string; interval: string; source?: string }
 export interface HistoryJob { auto_resume?: number; retry_at?: number; retry_count?: number; sources?: string[]; id: string; state: string; pinned: number; error: string | null; spec?: HistorySpec; rows?: number; completed_chunks?: number; total_chunks?: number }
-export interface GatewayCapabilities { history_datasets: { markets: string[]; intervals: string[]; sources: Array<{ source: string; markets: string[]; intervals: string[] | null; requires_auth: boolean }> } }
+export interface GatewaySourceRow {
+  source: string;
+  markets: string[];
+  intervals: string[] | null;
+  requires_auth: boolean;
+  availability?: string;
+  coverage?: string;
+}
+export interface GatewayCapabilities {
+  ok?: boolean;
+  consumers?: Record<string, string>;
+  historical_bars?: { markets?: Record<string, string[]>; routing?: string; credentials?: string };
+  history_datasets: {
+    markets: string[];
+    intervals: string[];
+    sources: GatewaySourceRow[];
+    source?: string;
+    adjustment?: string;
+    coverage?: string;
+    resumable?: boolean;
+    sampled?: boolean;
+  };
+  options_chain?: { markets?: string[]; sources?: string[]; quality?: string; coverage?: string };
+  subscriptions?: Record<string, unknown>;
+  network_policy?: string;
+}
+export interface HistoryRows {
+  job?: string;
+  rows: Array<Record<string, unknown>>;
+  provenance?: Record<string, Array<Record<string, unknown>>>;
+  offset?: number;
+  limit?: number;
+  total?: number;
+}
+export interface BarsRequestSpec {
+  codes: string[];
+  start_date: string;
+  end_date: string;
+  interval: string;
+  source?: string;
+  max_rows?: number;
+}
+export interface BarsResult {
+  ok: boolean;
+  data?: Record<string, unknown>;
+  error?: string;
+  retry_after_seconds?: number;
+}
 export interface HistoryPlan { routes?: Record<string, { market: string; candidates: string[] }>; chunks: number; estimated_max_rows: number; estimated_uncompressed_bytes: number; storage: HistoryStorage }
 
 export interface SoftwareUpdate {
@@ -612,6 +659,9 @@ export const api = {
   createDataScan: (spec: HistorySpec) => request<ScanJob>("/data/scans", { method: "POST", body: JSON.stringify(spec) }),
   cancelDataScan: (id: string) => request<ScanJob>(`/data/scans/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   dataCapabilities: () => request<GatewayCapabilities>("/data/capabilities"),
+  historyRows: (id: string, offset = 0, limit = 100) =>
+    request<HistoryRows>(`/data/history/jobs/${encodeURIComponent(id)}/rows?offset=${offset}&limit=${limit}`),
+  fetchBars: (spec: BarsRequestSpec) => request<BarsResult>("/data/bars", { method: "POST", body: JSON.stringify(spec) }),
   historyStorage: () => request<HistoryStorage>("/data/history/storage"),
   saveHistoryStorage: (quota_bytes: number, retention_days: number) => request<HistoryStorage>("/data/history/storage", { method: "PUT", body: JSON.stringify({ quota_bytes, retention_days }) }),
   historyJobs: () => request<HistoryJob[]>("/data/history/jobs"),

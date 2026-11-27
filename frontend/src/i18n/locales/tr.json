@@ -54,7 +54,8 @@
     "pixelOffice": "Piksel Ofis",
     "paperTrading": "Sanal işlem",
     "researchArtifacts": "Araştırma çıktıları",
-    "researchLab": "Araştırma laboratuvarı"
+    "researchLab": "Araştırma laboratuvarı",
+    "dataCatalog": "Data Catalog"
   },
   "researchArtifacts": {
     "compareTitle": "Revizyon karşılaştırması",
@@ -1154,7 +1155,10 @@
     "tushareTokenDesc": "Çin A hisseleri, vadeli işlemler, fon ve makro veriler için kullanılır. Ayarlanmamışsa, mümkün olan yerlerde AKShare kullanılır.",
     "gildataTokenDesc": "İsteğe bağlı Gildata verileri: düzeltilmiş A hissesi günlük fiyatları, ham Hong Kong/endeks fiyatları, borsa dışı fonların net varlık değerleri ve Çin makroekonomi, duyuru ve araştırma araçları.",
     "reasoningEffortXhigh": "Çok yüksek",
-    "reasoningEffortReset": "Seçilen model {{level}} düzeyini desteklemiyor; sağlayıcı varsayılanına sıfırlandı."
+    "reasoningEffortReset": "Seçilen model {{level}} düzeyini desteklemiyor; sağlayıcı varsayılanına sıfırlandı.",
+    "dataCatalogCardTitle": "Data & Sources",
+    "dataCatalogCardDesc": "Data-source credentials, capability matrix, fallback order, history downloads and row previews all live in the Data Catalog.",
+    "dataCatalogCardAction": "Open Data Catalog"
   },
   "agent": {
     "reasoningStrength": "Akıl yürütme düzeyi",
@@ -1732,6 +1736,69 @@
       "scenarioBasis": "İki strateji de tamamlanmış isteği ve aynı spot × oynaklık ızgarasını kullanır. Fark, strateji eksi temeldir ve yalnızca açıklayıcıdır.",
       "deltaGrid": "Kâr/zarar farkı",
       "gridCapped": "Karşılaştırma ızgaraları en fazla {{count}} spot noktası kullanır."
+    }
+  },
+  "dataCatalog": {
+    "title": "Data Catalog",
+    "description": "Lists the market data sources available on this machine, their market coverage and supported intervals, with a preview of real data rows.",
+    "loading": "Reading data source capabilities…",
+    "tabs": {
+      "credentials": "Credentials",
+      "matrix": "Capabilities",
+      "priority": "Source Priority",
+      "download": "Download & Rows",
+      "preview": "Live Preview"
+    },
+    "matrix": {
+      "sources": "Data sources",
+      "freeOnly": "{{free}} need no key · {{keyed}} require credentials",
+      "markets": "Markets",
+      "marketsHint": "routed automatically per market",
+      "intervals": "Intervals",
+      "tableTitle": "Source capabilities",
+      "tableHint": "Intervals are derived from each source's implemented mapping; they do not guarantee the provider serves the full history.",
+      "source": "Source",
+      "coveredMarkets": "Markets",
+      "supportedIntervals": "Intervals",
+      "credentials": "Credentials",
+      "intervalUnknown": "decided per call",
+      "keyRequired": "key required",
+      "noKey": "no key",
+      "channelCaveat": "Note: the history-download channel and the backtest loader channel differ. For example baostock serves 5m/15m/30m/1H on the download channel (with full grid verification) while the backtest loader only reads daily bars.",
+      "chainTitle": "Per-market fallback order",
+      "chainHint": "Automatic fetches try this order and fall back only when a source fails or returns an unusable bar. Adjust it in the second tab.",
+      "market": "Market",
+      "chain": "Attempt order"
+    },
+    "rows": {
+      "title": "Downloaded rows preview",
+      "description": "Read a completed download job and show its real chunk rows plus provenance (chunks are hash-verified).",
+      "noJob": "No completed download job yet — create and download one above first.",
+      "job": "Download job",
+      "unit": "rows",
+      "read": "Read rows",
+      "prev": "Previous",
+      "next": "Next",
+      "showing": "From row {{offset}}, {{count}} rows",
+      "provenance": "Provenance metadata"
+    },
+    "preview": {
+      "title": "Live fetch preview",
+      "description": "Fetch one window on demand and inspect real rows plus their source. No backtest, nothing persisted.",
+      "symbols": "Symbols",
+      "start": "Start date",
+      "end": "End date",
+      "interval": "Interval",
+      "source": "Source",
+      "auto": "Auto route",
+      "fetch": "Fetch",
+      "running": "Fetching…",
+      "ok": "Fetched successfully",
+      "failed": "Fetch failed",
+      "retry": "retry in {{seconds}}s",
+      "barCount": "{{count}} rows",
+      "empty": "No rows",
+      "needSymbol": "Enter at least one symbol"
     }
   },
   "alphaZoo": {
@@ -2504,7 +2571,8 @@
       "pixelOffice": "Araştırma görevlerini planlayın ve atayın. Atama yürütmeyi başlatmaz; rütbeler yalnızca etikettir ve işlem yetkisi vermez.",
       "paperTrading": "Günlük işlemleri sanal fonlarla deneyin. Aracı kuruma emir gönderilmez. Sonuçlar nakit temettüleri içermez ve toplam getiriyi göstermez.",
       "researchArtifacts": "Kanıta dayalı analizleri oturumlar arasında kaydedin ve yeniden kullanın.",
-      "researchLab": "Maliyetleri, sabitlenmiş örneklem dışı parametreleri, faktör tanımlarını ve kaydedilmiş kanıtları sınayın."
+      "researchLab": "Maliyetleri, sabitlenmiş örneklem dışı parametreleri, faktör tanımlarını ve kaydedilmiş kanıtları sınayın.",
+      "dataCatalog": "See which data sources are available and what markets and intervals each covers."
     },
     "instructions": {
       "reports": "Önce araştırma asistanından bir stratejiyi geriye dönük test etmesini isteyin, ardından sonuçları burada açın. PDF ve diğer sohbet belgelerini özgün konuşmadan indirin.",
@@ -2518,7 +2586,8 @@
       "pixelOffice": "Araştırma görevlerini planlayın ve atayın. Atama yürütmeyi başlatmaz; rütbeler yalnızca etikettir ve işlem yetkisi vermez.",
       "paperTrading": "Yalnızca tamamlanmış günlük mumlar işlenir. Stratejiler önceki günleri okur ve işlem gününün kapanışında gerçekleşir. Normal kapanıştan 30 dakika sonrasını bekleyin; otomatik çalıştırma planlanmaz.",
       "researchArtifacts": "Önceki analizleri arayın, herhangi bir revizyonu açın veya yeni kanıtla bağlantılı revizyon oluşturun. Eski sonuçlar değişmez.",
-      "researchLab": "Maliyetleri, sabitlenmiş örneklem dışı parametreleri, faktör tanımlarını ve kaydedilmiş kanıtları sınayın."
+      "researchLab": "Maliyetleri, sabitlenmiş örneklem dışı parametreleri, faktör tanımlarını ve kaydedilmiş kanıtları sınayın.",
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
     }
   },
   "analysis": {

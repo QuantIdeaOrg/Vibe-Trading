@@ -40,7 +40,8 @@
       "pixelOffice": "规划和分配研究任务。分配任务不会启动执行；职级只是标签，不授予交易权限。",
       "paperTrading": "使用模拟资金测试每日交易，不向券商发送订单。结果不含现金分红，不代表总回报。",
       "researchArtifacts": "跨会话保存并复用有证据支持的分析。",
-      "researchLab": "检验交易成本、锁定参数的样本外表现、因子定义和已保存的研究证据。"
+      "researchLab": "检验交易成本、锁定参数的样本外表现、因子定义和已保存的研究证据。",
+      "dataCatalog": "查看有哪些数据源可用、各自覆盖哪些市场与频率。"
     },
     "instructions": {
       "reports": "先在研究助手中描述策略并完成回测，再到这里打开结果。聊天生成的 PDF 等文档在原对话中下载。",
@@ -54,7 +55,8 @@
       "pixelOffice": "规划和分配研究任务。分配任务不会启动执行；职级只是标签，不授予交易权限。",
       "paperTrading": "仅结算已完成的日线。策略只读取此前数据，在执行日收盘价成交。请等正常收市后 30 分钟；不会自动安排后台执行。",
       "researchArtifacts": "搜索历史分析，展开任意修订，或添加新证据创建关联修订。旧结论保持不变。",
-      "researchLab": "检验交易成本、锁定参数的样本外表现、因子定义和已保存的研究证据。"
+      "researchLab": "检验交易成本、锁定参数的样本外表现、因子定义和已保存的研究证据。",
+      "dataCatalog": "先看能力矩阵确认数据源与频率，再看市场回退顺序；下载数据用第三个页签，临时取数用第四个页签。"
     }
   },
   "layout": {
@@ -88,7 +90,8 @@
     "pixelOffice": "像素办公室",
     "paperTrading": "模拟交易",
     "researchArtifacts": "研究资料",
-    "researchLab": "研究实验室"
+    "researchLab": "研究实验室",
+    "dataCatalog": "数据目录"
   },
   "researchArtifacts": {
     "compareTitle": "修订比较",
@@ -1188,7 +1191,10 @@
     "authentication": "身份验证",
     "apiKey": "API 密钥",
     "tushareTokenDesc": "用于中国 A 股、期货、基金和宏观数据。没填的话会自动改用 AKShare 的免费数据。",
-    "gildataTokenDesc": "可选的海量数据：A 股复权日线、港股及指数原始行情、场外基金净值，以及中国宏观、公告和研报工具。"
+    "gildataTokenDesc": "可选的海量数据：A 股复权日线、港股及指数原始行情、场外基金净值，以及中国宏观、公告和研报工具。",
+    "dataCatalogCardTitle": "数据与数据源",
+    "dataCatalogCardDesc": "数据源凭据、可用数据能力、回退顺序、历史数据下载与行预览都已集中到数据目录。",
+    "dataCatalogCardAction": "前往数据目录"
   },
   "agent": {
     "reasoningStrength": "推理强度",
@@ -1766,6 +1772,69 @@
       "scenarioBasis": "两个方案使用同一份已完成请求和统一的标的价 × 波动率网格。差值为备选方案减基准方案，仅作描述，不构成推荐。",
       "deltaGrid": "盈亏差值",
       "gridCapped": "比较网格最多使用 {{count}} 个标的价点。"
+    }
+  },
+  "dataCatalog": {
+    "title": "数据目录",
+    "description": "列出本机可用的行情数据源、覆盖市场与支持频率，并可直接预览真实数据行。",
+    "loading": "正在读取数据源能力…",
+    "tabs": {
+      "credentials": "凭据配置",
+      "matrix": "能力矩阵",
+      "priority": "数据源优先级",
+      "download": "下载与预览",
+      "preview": "即时取数预览"
+    },
+    "matrix": {
+      "sources": "数据源",
+      "freeOnly": "其中 {{free}} 个免密钥 · {{keyed}} 个需凭据",
+      "markets": "覆盖市场",
+      "marketsHint": "按市场自动路由",
+      "intervals": "支持频率",
+      "tableTitle": "数据源能力",
+      "tableHint": "频率由每个数据源实际实现的映射推导，不代表服务端一定提供全部历史。",
+      "source": "数据源",
+      "coveredMarkets": "覆盖市场",
+      "supportedIntervals": "支持频率",
+      "credentials": "凭据",
+      "intervalUnknown": "按调用判断",
+      "keyRequired": "需凭据",
+      "noKey": "免密钥",
+      "channelCaveat": "注意：历史数据下载通道与回测读取通道的能力不同。例如 baostock 在下载通道支持 5m/15m/30m/1H（带完整网格校验），但回测读取只支持日线。",
+      "chainTitle": "市场回退顺序",
+      "chainHint": "自动取数时按此顺序尝试，前一个源失败或数据不合格才回退到下一个。可在第二个页签调整。",
+      "market": "市场",
+      "chain": "尝试顺序"
+    },
+    "rows": {
+      "title": "已下载数据行预览",
+      "description": "读取已完成的下载任务，展示真实分块行与来源元信息（分块带哈希校验）。",
+      "noJob": "还没有已完成的下载任务，先在上方创建并下载。",
+      "job": "下载任务",
+      "unit": "行",
+      "read": "读取数据行",
+      "prev": "上一页",
+      "next": "下一页",
+      "showing": "第 {{offset}} 行起，共 {{count}} 行",
+      "provenance": "来源与口径元信息"
+    },
+    "preview": {
+      "title": "即时取数预览",
+      "description": "按代码与区间实时取一次行情，查看真实数据行和数据来源（不回测、不入库）。",
+      "symbols": "资产代码",
+      "start": "开始日期",
+      "end": "结束日期",
+      "interval": "周期",
+      "source": "数据源",
+      "auto": "自动路由",
+      "fetch": "取数",
+      "running": "取数中…",
+      "ok": "取数成功",
+      "failed": "取数失败",
+      "retry": "{{seconds}} 秒后可重试",
+      "barCount": "{{count}} 行",
+      "empty": "没有数据行",
+      "needSymbol": "请先填写资产代码"
     }
   },
   "alphaZoo": {

@@ -1,4 +1,4 @@
-import { FlaskConical, Building2, Activity, BarChart3, BookOpen, Bot, CalendarClock, CandlestickChart, FileText, Layers, Settings, WalletCards } from "lucide-react";
+import { FlaskConical, Building2, Activity, BarChart3, BookOpen, Bot, CalendarClock, CandlestickChart, Database, FileText, Layers, Settings, WalletCards } from "lucide-react";
 
 export const NAVIGATION_GROUPS = [
   { id: "research", items: [
@@ -9,6 +9,7 @@ export const NAVIGATION_GROUPS = [
     { id: "portfolio", to: "/portfolio", icon: WalletCards },
   ] },
   { id: "analysis", items: [
+    { id: "dataCatalog", to: "/data", icon: Database },
     { id: "alphaZoo", to: "/alpha-zoo", icon: Layers },
     { id: "researchLab", to: "/research-lab", icon: FlaskConical },
     { id: "optionsLab", to: "/options", icon: CandlestickChart },

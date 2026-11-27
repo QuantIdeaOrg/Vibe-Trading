@@ -46,7 +46,8 @@
       "settings": "Configure models, data sources, and broker connections.",
       "pixelOffice": "Plan and assign research tasks. Assignment does not start execution; ranks are labels and grant no trading permissions.",
       "paperTrading": "Test daily trades with simulated funds. No broker orders are sent. Results exclude cash dividends and are not a total-return record.",
-      "researchLab": "Test trading costs, frozen out-of-sample parameters, factor definitions and saved research evidence."
+      "researchLab": "Test trading costs, frozen out-of-sample parameters, factor definitions and saved research evidence.",
+      "dataCatalog": "See which data sources are available and what markets and intervals each covers."
     },
     "instructions": {
       "reports": "Ask the research assistant to backtest a strategy first, then open its results here. Download PDFs and other chat-generated documents from the original conversation.",
@@ -60,7 +61,8 @@
       "settings": "Configure a model to start. Add data sources or broker connections as your task needs them; public-market research does not require a broker account.",
       "pixelOffice": "Plan and assign research tasks. Assignment does not start execution; ranks are labels and grant no trading permissions.",
       "paperTrading": "Only completed daily bars can settle. Strategies see prior days only and fill at the execution day’s close. Wait until 30 minutes after the regular market close; no background execution is scheduled.",
-      "researchLab": "Test trading costs, frozen out-of-sample parameters, factor definitions and saved research evidence."
+      "researchLab": "Test trading costs, frozen out-of-sample parameters, factor definitions and saved research evidence.",
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
     }
   },
   "layout": {
@@ -94,7 +96,8 @@
     "sessionsLoadFailed": "Cannot load conversations.",
     "pixelOffice": "Pixel Office",
     "paperTrading": "Paper trading",
-    "researchLab": "Research Lab"
+    "researchLab": "Research Lab",
+    "dataCatalog": "Data Catalog"
   },
   "researchArtifacts": {
     "compareTitle": "Revision comparison",
@@ -1194,7 +1197,10 @@
     "authentication": "Authentication",
     "apiKey": "API key",
     "tushareTokenDesc": "Used for China A-share, futures, fund, and macro data. If unset, the project falls back to AKShare where available.",
-    "gildataTokenDesc": "Optional Gildata data: adjusted A-share daily bars, raw HK/index bars, OTC fund NAVs, and China macro, announcement and research tools."
+    "gildataTokenDesc": "Optional Gildata data: adjusted A-share daily bars, raw HK/index bars, OTC fund NAVs, and China macro, announcement and research tools.",
+    "dataCatalogCardTitle": "Data & Sources",
+    "dataCatalogCardDesc": "Data-source credentials, capability matrix, fallback order, history downloads and row previews all live in the Data Catalog.",
+    "dataCatalogCardAction": "Open Data Catalog"
   },
   "agent": {
     "reasoningStrength": "Reasoning Effort",
@@ -1772,6 +1778,69 @@
       "scenarioBasis": "Both strategies use the completed request and one shared spot × IV grid. Delta is strategy minus base, descriptive only.",
       "deltaGrid": "P&L delta",
       "gridCapped": "Comparison grids use at most {{count}} spot points."
+    }
+  },
+  "dataCatalog": {
+    "title": "Data Catalog",
+    "description": "Lists the market data sources available on this machine, their market coverage and supported intervals, with a preview of real data rows.",
+    "loading": "Reading data source capabilities…",
+    "tabs": {
+      "credentials": "Credentials",
+      "matrix": "Capabilities",
+      "priority": "Source Priority",
+      "download": "Download & Rows",
+      "preview": "Live Preview"
+    },
+    "matrix": {
+      "sources": "Data sources",
+      "freeOnly": "{{free}} need no key · {{keyed}} require credentials",
+      "markets": "Markets",
+      "marketsHint": "routed automatically per market",
+      "intervals": "Intervals",
+      "tableTitle": "Source capabilities",
+      "tableHint": "Intervals are derived from each source's implemented mapping; they do not guarantee the provider serves the full history.",
+      "source": "Source",
+      "coveredMarkets": "Markets",
+      "supportedIntervals": "Intervals",
+      "credentials": "Credentials",
+      "intervalUnknown": "decided per call",
+      "keyRequired": "key required",
+      "noKey": "no key",
+      "channelCaveat": "Note: the history-download channel and the backtest loader channel differ. For example baostock serves 5m/15m/30m/1H on the download channel (with full grid verification) while the backtest loader only reads daily bars.",
+      "chainTitle": "Per-market fallback order",
+      "chainHint": "Automatic fetches try this order and fall back only when a source fails or returns an unusable bar. Adjust it in the second tab.",
+      "market": "Market",
+      "chain": "Attempt order"
+    },
+    "rows": {
+      "title": "Downloaded rows preview",
+      "description": "Read a completed download job and show its real chunk rows plus provenance (chunks are hash-verified).",
+      "noJob": "No completed download job yet — create and download one above first.",
+      "job": "Download job",
+      "unit": "rows",
+      "read": "Read rows",
+      "prev": "Previous",
+      "next": "Next",
+      "showing": "From row {{offset}}, {{count}} rows",
+      "provenance": "Provenance metadata"
+    },
+    "preview": {
+      "title": "Live fetch preview",
+      "description": "Fetch one window on demand and inspect real rows plus their source. No backtest, nothing persisted.",
+      "symbols": "Symbols",
+      "start": "Start date",
+      "end": "End date",
+      "interval": "Interval",
+      "source": "Source",
+      "auto": "Auto route",
+      "fetch": "Fetch",
+      "running": "Fetching…",
+      "ok": "Fetched successfully",
+      "failed": "Fetch failed",
+      "retry": "retry in {{seconds}}s",
+      "barCount": "{{count}} rows",
+      "empty": "No rows",
+      "needSymbol": "Enter at least one symbol"
     }
   },
   "alphaZoo": {
