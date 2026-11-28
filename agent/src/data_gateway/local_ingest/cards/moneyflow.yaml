@@ -1,8 +1,13 @@
 name: moneyflow
 title: 个股资金流
-card_version: 1
+card_version: 2
 
-grain: 一行 = 一只股票在一个交易日的资金流分档净额（非逐笔，非分时）
+grain: >-
+  一行 = 一只股票在一个交易日的四档成交额分解（小/中/大/特大单的买与卖）。
+  注意这是**按成交单笔金额分档**，不是按投资者类型；
+  同一笔成交同时计入买方的"买入档"和卖方的"卖出档"，
+  所以四档买卖总额之和恒等，全档净额约为 0——**净流入只能看单档或主力合成**。
+
 primary_key:
   - stock_code
   - trade_date
@@ -14,69 +19,139 @@ time:
   timezone: Asia/Shanghai
 
 caliber:
-  adjustment: not_applicable    # 资金流无价格，不涉及复权
-  volume_unit: 股               # 注意：不是「手」，与行情的 vol 差 100 倍
-  amount_unit: 元
+  adjustment: not_applicable
+  volume_unit: 手
+  amount_unit: 万元
 
-# 两个源的分档阈值不同，靠 source 列区分；不可跨源直接比较绝对值。
 source_strategy:
-  history: "tushare:moneyflow"      # 按 trade_date 一次返回全市场
-  today: "eastmoney:clist-f62"      # 实时快照，仅能补当日
+  history: "tushare:moneyflow"       # 按 trade_date 返回全市场，可用 2016 起
 
 columns:
   - name: stock_code
     dtype: VARCHAR
     unit: not_applicable
     nullable: false
-    semantics: 标的代码（000001.SZ）
+    semantics: 标的代码（000001.SZ），取自 tushare ts_code
 
   - name: trade_date
     dtype: DATE
     unit: not_applicable
     nullable: false
-    semantics: 交易日（A 股日历，非自然日）
+    semantics: 交易日
+
+  - name: buy_sm_vol
+    dtype: BIGINT
+    unit: 手
+    nullable: true
+    semantics: 小单买入量（单笔 ≤ 4 万元）
+
+  - name: buy_sm_amount
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 小单买入额
+
+  - name: sell_sm_vol
+    dtype: BIGINT
+    unit: 手
+    nullable: true
+    semantics: 小单卖出量
+
+  - name: sell_sm_amount
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 小单卖出额
+
+  - name: buy_md_vol
+    dtype: BIGINT
+    unit: 手
+    nullable: true
+    semantics: 中单买入量（单笔 4–20 万元）
+
+  - name: buy_md_amount
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 中单买入额
+
+  - name: sell_md_vol
+    dtype: BIGINT
+    unit: 手
+    nullable: true
+    semantics: 中单卖出量
+
+  - name: sell_md_amount
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 中单卖出额
+
+  - name: buy_lg_vol
+    dtype: BIGINT
+    unit: 手
+    nullable: true
+    semantics: 大单买入量（单笔 20–100 万元）
+
+  - name: buy_lg_amount
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 大单买入额
+
+  - name: sell_lg_vol
+    dtype: BIGINT
+    unit: 手
+    nullable: true
+    semantics: 大单卖出量
+
+  - name: sell_lg_amount
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 大单卖出额
+
+  - name: buy_elg_vol
+    dtype: BIGINT
+    unit: 手
+    nullable: true
+    semantics: >-
+      特大单买入量（单笔 > 100 万元）。实测约 1037 只沪深股票该档买卖额均为 0，
+      那是"当天没有这么大额的单"，不是数据缺失。
+
+  - name: buy_elg_amount
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 特大单买入额
+
+  - name: sell_elg_vol
+    dtype: BIGINT
+    unit: 手
+    nullable: true
+    semantics: 特大单卖出量
+
+  - name: sell_elg_amount
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 特大单卖出额
 
   - name: main_net
     dtype: DOUBLE
-    unit: 元
+    unit: 万元
     nullable: true
-    semantics: 主力净流入额；NULL 表示当日未披露，不是 0
-
-  - name: elg_net
-    dtype: DOUBLE
-    unit: 元
-    nullable: true
-    semantics: 超大单净流入额（tushare 用 buy_elg_amount - sell_elg_amount 计算）
-
-  - name: lg_net
-    dtype: DOUBLE
-    unit: 元
-    nullable: true
-    semantics: 大单净流入额
-
-  - name: md_net
-    dtype: DOUBLE
-    unit: 元
-    nullable: true
-    semantics: 中单净流入额
-
-  - name: sm_net
-    dtype: DOUBLE
-    unit: 元
-    nullable: true
-    semantics: 小单净流入额
-
-  - name: main_net_pct
-    dtype: DOUBLE
-    unit: '%'
-    nullable: true
-    semantics: 主力净流入占成交额比；仅东财源提供，tushare 源为 NULL
+    semantics: >-
+      **派生列** = (buy_lg_amount + buy_elg_amount) - (sell_lg_amount + sell_elg_amount)，
+      即"主力净流入"。之所以自己算而不用上游的 net_mf_amount：
+      实测后者与这个口径只有 15/5581 行相符（000001.SZ 甚至符号相反），
+      且北交所全部为 0，口径无法确认。
 
   - name: source
     dtype: VARCHAR
     unit: not_applicable
     nullable: false
-    semantics: 数据来源（tushare / eastmoney），分档口径不同，跨源比较前必须先看此列
+    semantics: 数据来源（当前仅 tushare）
 
 pit:
   available: same_day_close
@@ -86,5 +161,9 @@ freshness:
   cadence: daily
   warn_after_days: 3
 
-# 全市场约 5000+ 只；区间覆盖新股上市与退市带来的数量波动。
+# 实测 2026-11-27：5581 只（沪 2319 / 深 2905 / 北 357）。
 row_bounds: [1000, 8000]
+
+# ⚠ 刻意未纳入：net_mf_vol / net_mf_amount
+#   上游直接提供的"净流入"字段，但口径无法核实（见 main_net 的说明），
+#   且北交所全部为 0。存进来会让下游误以为它是可信的主力净额。

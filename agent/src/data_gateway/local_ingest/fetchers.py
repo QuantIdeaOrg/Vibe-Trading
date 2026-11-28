@@ -378,11 +378,60 @@ def fetch_range(
     return fetcher(start_date, end_date, card=card)
 
 
+_TUSHARE_PLACEHOLDER_TOKENS = {"", "your-tushare-token"}
+
+
+def _tushare_moneyflow_client() -> Any:
+    """Build a tushare client from the project's configured token.
+
+    Raises:
+        RuntimeError: When no usable token is configured, which surfaces as a
+            terminal chunk error instead of an empty frame.
+    """
+    from src.config.accessor import get_env_config
+
+    token = (get_env_config().data.tushare_token or "").strip()
+    if token in _TUSHARE_PLACEHOLDER_TOKENS:
+        raise RuntimeError("TUSHARE_TOKEN is not configured")
+
+    import tushare as ts
+
+    return ts.pro_api(token)
+
+
+def fetch_moneyflow(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
+    """Fetch one day of per-stock money flow from tushare.
+
+    Stores the sixteen buy/sell tier columns as delivered and derives
+    ``main_net`` locally. tushare's own ``net_mf_amount`` is deliberately dropped:
+    measured against this definition it matches on 15 of 5581 rows (000001.SZ
+    even has the opposite sign) and is zero for every Beijing listing.
+    """
+    pro = _tushare_moneyflow_client()
+    frame = pro.moneyflow(trade_date=trade_date.replace("-", ""))
+    if frame is None or frame.empty:
+        return _empty(card)
+
+    frame = frame.rename(columns={"ts_code": "stock_code"})
+    frame["trade_date"] = pd.to_datetime(
+        frame["trade_date"], format="%Y%m%d", errors="coerce"
+    ).dt.strftime("%Y-%m-%d")
+    frame["main_net"] = (
+        frame["buy_lg_amount"]
+        + frame["buy_elg_amount"]
+        - frame["sell_lg_amount"]
+        - frame["sell_elg_amount"]
+    )
+    frame["source"] = "tushare"
+    return frame.reindex(columns=card.column_names)
+
+
 #: Dataset name -> fetcher. Adding a dataset is one function plus one entry here.
 _FETCHERS: dict[str, Callable[..., pd.DataFrame]] = {
     "dragon_tiger": fetch_dragon_tiger,
     "block_trades": fetch_block_trades,
     "southbound": fetch_southbound,
+    "moneyflow": fetch_moneyflow,
 }
 
 
