@@ -187,6 +187,25 @@ def build_plan(
                     per_day * len([value for value in dates if value not in existing])
                 )
 
+        # Dependencies are checked across the whole requested range, not just the
+        # pending dates: a factor gap on an already-collected day is equally
+        # disqualifying, because the read-side loader refuses the entire series
+        # when any day lacks a factor (02 §2.2 铁律 2).
+        for dependency in card.dependencies if card is not None else ():
+            covered = set(reader.partitions(resolved.dataset_root, dependency))
+            gaps = [value for value in dates if value not in covered]
+            if gaps:
+                blockers.append(
+                    {
+                        "code": BlockerCode.DEPENDENCY_MISSING.value,
+                        "detail": (
+                            f"依赖数据集 {dependency} 缺 {len(gaps)} 天（如 {gaps[0]}）。"
+                            f"请先采集 {dependency} 覆盖同一区间——"
+                            "有价无因子时读取侧会让整批数据让位"
+                        ),
+                    }
+                )
+
     return Plan(
         dataset=dataset,
         start_date=start_date,

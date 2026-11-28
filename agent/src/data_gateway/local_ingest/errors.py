@@ -23,6 +23,7 @@ class BlockerCode(str, Enum):
     PRICE_CALIBER = "price_caliber"
     TOO_MANY_DATES = "too_many_dates"
     JOB_RUNNING = "job_running"
+    DEPENDENCY_MISSING = "dependency_missing"
 
 
 class ChunkError(str, Enum):

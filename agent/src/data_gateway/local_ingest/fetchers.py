@@ -381,7 +381,7 @@ def fetch_range(
 _TUSHARE_PLACEHOLDER_TOKENS = {"", "your-tushare-token"}
 
 
-def _tushare_moneyflow_client() -> Any:
+def _tushare_client() -> Any:
     """Build a tushare client from the project's configured token.
 
     Raises:
@@ -399,6 +399,28 @@ def _tushare_moneyflow_client() -> Any:
     return ts.pro_api(token)
 
 
+def _normalise_tushare(frame: pd.DataFrame | None, card: DatasetCard) -> pd.DataFrame:
+    """Rename tushare's ``ts_code`` and convert its ``YYYYMMDD`` date.
+
+    Every tushare endpoint used here shares this shape, so the two conversions
+    live in one place — a dataset that forgets them fails rule 1 loudly rather
+    than writing a date string that never matches its partition.
+
+    Deliberately does **not** project onto the card's columns: callers that derive
+    extra fields (``moneyflow.main_net``) must add them before the projection, and
+    projecting here first would pad them with NaN and hide a genuine omission.
+    """
+    if frame is None or frame.empty:
+        return _empty(card)
+
+    normalised = frame.rename(columns={"ts_code": "stock_code"}).copy()
+    normalised["trade_date"] = pd.to_datetime(
+        normalised["trade_date"], format="%Y%m%d", errors="coerce"
+    ).dt.strftime("%Y-%m-%d")
+    normalised["source"] = "tushare"
+    return normalised
+
+
 def fetch_moneyflow(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
     """Fetch one day of per-stock money flow from tushare.
 
@@ -407,23 +429,35 @@ def fetch_moneyflow(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
     measured against this definition it matches on 15 of 5581 rows (000001.SZ
     even has the opposite sign) and is zero for every Beijing listing.
     """
-    pro = _tushare_moneyflow_client()
-    frame = pro.moneyflow(trade_date=trade_date.replace("-", ""))
-    if frame is None or frame.empty:
-        return _empty(card)
+    frame = _tushare_client().moneyflow(trade_date=trade_date.replace("-", ""))
+    normalised = _normalise_tushare(frame, card)
+    if normalised.empty:
+        return normalised
 
-    frame = frame.rename(columns={"ts_code": "stock_code"})
-    frame["trade_date"] = pd.to_datetime(
-        frame["trade_date"], format="%Y%m%d", errors="coerce"
-    ).dt.strftime("%Y-%m-%d")
-    frame["main_net"] = (
-        frame["buy_lg_amount"]
-        + frame["buy_elg_amount"]
-        - frame["sell_lg_amount"]
-        - frame["sell_elg_amount"]
+    normalised["main_net"] = (
+        normalised["buy_lg_amount"]
+        + normalised["buy_elg_amount"]
+        - normalised["sell_lg_amount"]
+        - normalised["sell_elg_amount"]
     )
-    frame["source"] = "tushare"
-    return frame.reindex(columns=card.column_names)
+    return normalised.reindex(columns=card.column_names)
+
+
+def fetch_adj_factor(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
+    """Fetch one day of cumulative adjustment factors for the whole market."""
+    frame = _tushare_client().adj_factor(trade_date=trade_date.replace("-", ""))
+    return _normalise_tushare(frame, card).reindex(columns=card.column_names)
+
+
+def fetch_daily_kline(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
+    """Fetch one day of raw (unadjusted) OHLCV for the whole market.
+
+    Every price column is stored as delivered. Adjustment happens on the read
+    side with ``adj_factor``; persisting a qfq series would silently invalidate
+    itself on the next ex-rights date (02 §2.2).
+    """
+    frame = _tushare_client().daily(trade_date=trade_date.replace("-", ""))
+    return _normalise_tushare(frame, card).reindex(columns=card.column_names)
 
 
 #: Dataset name -> fetcher. Adding a dataset is one function plus one entry here.
@@ -432,6 +466,8 @@ _FETCHERS: dict[str, Callable[..., pd.DataFrame]] = {
     "block_trades": fetch_block_trades,
     "southbound": fetch_southbound,
     "moneyflow": fetch_moneyflow,
+    "adj_factor": fetch_adj_factor,
+    "daily_kline": fetch_daily_kline,
 }
 
 

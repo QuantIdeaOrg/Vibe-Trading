@@ -65,6 +65,7 @@ class DatasetCard:
     row_bounds: tuple[int, int] | None = None
     partition_key: str = "trade_date"
     range_mode: bool = False
+    dependencies: tuple[str, ...] = ()
 
     @property
     def column_names(self) -> list[str]:
@@ -126,6 +127,36 @@ def _parse_range_mode(raw: Any) -> bool:
     if not isinstance(raw, dict):
         return False
     return str(raw.get("mode") or "per_date").strip().lower() == "range"
+
+
+def _parse_dependencies(raw: Any, *, source: str, name: str) -> tuple[str, ...]:
+    """Parse a ``requires: [dataset, ...]`` declaration.
+
+    A dependency encodes "this dataset is meaningless without that one". The only
+    current case is ``daily_kline`` → ``adj_factor``: 02 §2.2 铁律 2 requires the
+    two to be collected together, so planning refuses to start when the factor
+    dataset does not already cover the requested range. That makes the
+    "has prices, no factors" half-state unreachable rather than merely discouraged.
+
+    Raises:
+        ValueError: When the value is not a list of non-empty strings, repeats a
+            name, or references the dataset itself.
+    """
+    if raw is None:
+        return ()
+    if not isinstance(raw, (list, tuple)):
+        raise ValueError(f"{source}: requires must be a list of dataset names")
+
+    names: list[str] = []
+    for item in raw:
+        value = str(item).strip()
+        if not value:
+            raise ValueError(f"{source}: requires contains an empty name")
+        if value == name:
+            raise ValueError(f"{source}: requires cannot reference itself")
+        if value not in names:
+            names.append(value)
+    return tuple(names)
 
 
 def _parse_column(raw: Any, *, source: str) -> ColumnSpec:
@@ -192,6 +223,7 @@ def parse_card(path: Path) -> DatasetCard:
         row_bounds=_parse_row_bounds(raw.get("row_bounds"), source=path.name),
         partition_key=_parse_partition_key(raw.get("partition"), source=path.name, columns=names),
         range_mode=_parse_range_mode(raw.get("partition")),
+        dependencies=_parse_dependencies(raw.get("requires"), source=path.name, name=str(raw["name"])),
     )
 
 

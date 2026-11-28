@@ -30,6 +30,15 @@ _OHLC_COLUMNS = frozenset({"open", "high", "low", "close"})
 #: Wide on purpose: the check is a warning, and halts/half-days move the count.
 _DEFAULT_ROW_BOUNDS = (1, 20_000)
 
+#: Amount unit -> yuan multiplier, used by rule 7. Datasets differ here (tushare
+#: reports 千元, Eastmoney 元), so the check must read the card rather than assume.
+_AMOUNT_UNIT_TO_YUAN: dict[str, float] = {
+    "元": 1.0,
+    "千元": 1_000.0,
+    "万元": 10_000.0,
+    "百万元": 1_000_000.0,
+}
+
 
 @dataclass(frozen=True)
 class Violation:
@@ -173,7 +182,16 @@ def validate(
     numeric = frame.select_dtypes(include="number")
     if not numeric.empty:
         if ohlc:
-            negative = [column for column in numeric.columns if bool((numeric[column] < 0).any())]
+            # Only price / volume / amount must be non-negative. ``change`` and
+            # ``pct_chg`` are signed by definition — a falling stock has both
+            # negative — so including them turned every down day into a FATAL.
+            signed_by_nature = {"change", "pct_chg"}
+            candidates = [
+                column for column in numeric.columns if column not in signed_by_nature
+            ]
+            negative = [
+                column for column in candidates if bool((numeric[column] < 0).any())
+            ]
             if negative:
                 violations.append(
                     Violation("negative_values", f"价格/量/额出现负值：{negative}", True)
@@ -201,15 +219,23 @@ def validate(
 
     # --- Rule 7: unit self-check (market datasets only) ---
     if ohlc and {"amount", "close", "vol"}.issubset(frame.columns):
+        # amount carries whatever unit the card declares (千元 for tushare), while
+        # close × vol × 100 yields yuan. Comparing them directly flagged every row.
+        scale = _AMOUNT_UNIT_TO_YUAN.get(
+            str(card.caliber.get("amount_unit", "元")).strip(), 1.0
+        )
         subset = frame[["amount", "close", "vol"]].apply(pd.to_numeric, errors="coerce").dropna()
+        subset = subset[(subset["vol"] > 0) & (subset["close"] > 0)]
         if not subset.empty:
-            implied = subset["close"] * subset["vol"] * 100
-            off = (subset["amount"] - implied).abs() > implied.abs() * 0.15
+            implied_yuan = subset["close"] * subset["vol"] * 100
+            actual_yuan = subset["amount"] * scale
+            off = (actual_yuan - implied_yuan).abs() > implied_yuan.abs() * 0.15
             if bool(off.any()):
                 violations.append(
                     Violation(
                         "unit_mismatch",
-                        f"{int(off.sum())}/{len(subset)} 行 amount 与 close×vol×100 偏差超 15%",
+                        f"{int(off.sum())}/{len(subset)} 行 amount(按 {card.caliber.get('amount_unit', '元')} 折元) "
+                        f"与 close×vol×100 偏差超 15%",
                         False,
                     )
                 )
