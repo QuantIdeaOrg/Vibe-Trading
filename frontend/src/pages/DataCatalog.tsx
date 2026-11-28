@@ -12,6 +12,7 @@ import {
 } from "@/lib/api";
 import { DataSourceCredentials } from "@/components/settings/DataSourceCredentials";
 import { HistoryStorageSettings } from "@/components/settings/HistoryStorageSettings";
+import { LocalDatasetPanel } from "@/components/settings/LocalDatasetPanel";
 import { SourcePrioritySettings } from "@/components/settings/SourcePrioritySettings";
 
 const field = "rounded-md border bg-background px-3 py-2 text-sm min-w-0";
@@ -25,7 +26,7 @@ const tableHeadRow =
   "border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground [&_th]:font-medium";
 const tableBodyRow = "border-b last:border-0 hover:bg-muted/40";
 
-type Tab = "credentials" | "matrix" | "priority" | "download" | "preview";
+type Tab = "credentials" | "matrix" | "local" | "priority" | "download" | "preview";
 
 const FALLBACK_INTERVALS = ["1m", "5m", "15m", "30m", "1H", "4H", "1D", "1W", "1M"];
 
@@ -490,6 +491,7 @@ export function DataCatalog() {
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: "credentials", label: t("dataCatalog.tabs.credentials") },
     { id: "matrix", label: t("dataCatalog.tabs.matrix") },
+    { id: "local", label: t("dataCatalog.tabs.local") },
     { id: "priority", label: t("dataCatalog.tabs.priority") },
     { id: "download", label: t("dataCatalog.tabs.download") },
     { id: "preview", label: t("dataCatalog.tabs.preview") },
@@ -526,6 +528,7 @@ export function DataCatalog() {
 
       {tab === "credentials" && <DataSourceCredentials />}
       {tab === "matrix" && <CapabilityMatrix />}
+      {tab === "local" && <LocalDatasetPanel />}
       {tab === "priority" && <SourcePrioritySettings />}
       {tab === "download" && <DownloadAndRows />}
       {tab === "preview" && <BarsPreview />}

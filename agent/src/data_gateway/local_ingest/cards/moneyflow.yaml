@@ -1,0 +1,90 @@
+name: moneyflow
+title: 个股资金流
+card_version: 1
+
+grain: 一行 = 一只股票在一个交易日的资金流分档净额（非逐笔，非分时）
+primary_key:
+  - stock_code
+  - trade_date
+
+time:
+  field: trade_date
+  type: DATE
+  format: YYYY-MM-DD
+  timezone: Asia/Shanghai
+
+caliber:
+  adjustment: not_applicable    # 资金流无价格，不涉及复权
+  volume_unit: 股               # 注意：不是「手」，与行情的 vol 差 100 倍
+  amount_unit: 元
+
+# 两个源的分档阈值不同，靠 source 列区分；不可跨源直接比较绝对值。
+source_strategy:
+  history: "tushare:moneyflow"      # 按 trade_date 一次返回全市场
+  today: "eastmoney:clist-f62"      # 实时快照，仅能补当日
+
+columns:
+  - name: stock_code
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 标的代码（000001.SZ）
+
+  - name: trade_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: false
+    semantics: 交易日（A 股日历，非自然日）
+
+  - name: main_net
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 主力净流入额；NULL 表示当日未披露，不是 0
+
+  - name: elg_net
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 超大单净流入额（tushare 用 buy_elg_amount - sell_elg_amount 计算）
+
+  - name: lg_net
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 大单净流入额
+
+  - name: md_net
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 中单净流入额
+
+  - name: sm_net
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 小单净流入额
+
+  - name: main_net_pct
+    dtype: DOUBLE
+    unit: '%'
+    nullable: true
+    semantics: 主力净流入占成交额比；仅东财源提供，tushare 源为 NULL
+
+  - name: source
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 数据来源（tushare / eastmoney），分档口径不同，跨源比较前必须先看此列
+
+pit:
+  available: same_day_close
+  lag_days: 1
+
+freshness:
+  cadence: daily
+  warn_after_days: 3
+
+# 全市场约 5000+ 只；区间覆盖新股上市与退市带来的数量波动。
+row_bounds: [1000, 8000]

@@ -632,6 +632,102 @@ export interface GatewayCapabilities {
   subscriptions?: Record<string, unknown>;
   network_policy?: string;
 }
+export interface LocalDatasetColumn {
+  name: string;
+  dtype: string;
+  unit: string;
+  nullable: boolean;
+  semantics: string;
+}
+export interface LocalDatasetWarning {
+  code: string;
+  detail: string;
+}
+export interface LocalDatasetRow {
+  name: string;
+  title: string;
+  grain: string | null;
+  primary_key: string[];
+  columns: LocalDatasetColumn[];
+  caliber: Record<string, string> | null;
+  time: Record<string, string> | null;
+  pit: Record<string, unknown> | null;
+  freshness: Record<string, unknown> | null;
+  source_strategy: Record<string, string> | null;
+  exists: boolean;
+  partitions: number;
+  rows: number | null;
+  bytes: number;
+  first_date: string | null;
+  latest: string | null;
+  stale_days: number | null;
+  warnings: LocalDatasetWarning[];
+}
+export interface LocalDatasetsResponse {
+  ok: boolean;
+  root: string;
+  writable: boolean;
+  root_error: string | null;
+  summary: {
+    datasets: number;
+    declared: number;
+    rows: number;
+    bytes: number;
+    stale: number;
+  };
+  datasets: LocalDatasetRow[];
+}
+export interface LocalDatasetSampleColumn {
+  name: string;
+  declared_dtype: string | null;
+  actual_dtype: string | null;
+  unit: string;
+  semantics: string;
+  nullable: boolean;
+}
+export interface LocalDatasetSample {
+  dataset: string;
+  trade_date: string | null;
+  row_count: number;
+  partition_count: number;
+  columns: LocalDatasetSampleColumn[];
+  undeclared_columns: string[];
+  rows: Array<Record<string, unknown>>;
+}
+export interface LocalIngestRequest {
+  dataset: string;
+  start_date: string;
+  end_date: string;
+  force?: boolean;
+}
+export interface LocalIngestPlan {
+  ok: boolean;
+  dataset: string;
+  chunks: number;
+  skipped_dates: number;
+  pending_dates: number;
+  estimated_rows: number | null;
+  writable: boolean;
+  blockers: LocalDatasetWarning[];
+}
+export interface LocalIngestJob {
+  job_id: string;
+  dataset: string;
+  state: string;
+  total_chunks: number;
+  done_chunks: number;
+  skipped_chunks: number;
+  failed_chunks: number;
+  rows_written: number;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  blockers: LocalDatasetWarning[];
+  chunks?: Record<string, string>;
+  failed_dates?: string[];
+}
+
 export interface HistoryRows {
   job?: string;
   rows: Array<Record<string, unknown>>;
@@ -672,6 +768,31 @@ export const api = {
   historyRows: (id: string, offset = 0, limit = 100) =>
     request<HistoryRows>(`/data/history/jobs/${encodeURIComponent(id)}/rows?offset=${offset}&limit=${limit}`),
   fetchBars: (spec: BarsRequestSpec) => request<BarsResult>("/data/bars", { method: "POST", body: JSON.stringify(spec) }),
+  localDatasets: (refresh = false) =>
+    request<LocalDatasetsResponse>(`/data/local-datasets?refresh=${refresh ? "true" : "false"}`),
+  localDatasetSample: (name: string, limit = 10) =>
+    request<LocalDatasetSample>(
+      `/data/local-datasets/${encodeURIComponent(name)}/sample?limit=${limit}`,
+    ),
+  planLocalIngest: (body: LocalIngestRequest) =>
+    request<LocalIngestPlan>("/data/local-ingest/plan", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  createLocalIngest: (body: LocalIngestRequest & { schedule?: "manual" | "daily" }) =>
+    request<{ job_id: string; state: string; pending_dates: number }>("/data/local-ingest/jobs", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  localIngestJobs: (limit = 50) =>
+    request<{ count: number; jobs: LocalIngestJob[] }>(`/data/local-ingest/jobs?limit=${limit}`),
+  localIngestJob: (id: string) =>
+    request<LocalIngestJob>(`/data/local-ingest/jobs/${encodeURIComponent(id)}`),
+  cancelLocalIngest: (id: string) =>
+    request<{ job_id: string; state: string }>(
+      `/data/local-ingest/jobs/${encodeURIComponent(id)}/cancel`,
+      { method: "POST" },
+    ),
   historyStorage: () => request<HistoryStorage>("/data/history/storage"),
   saveHistoryStorage: (quota_bytes: number, retention_days: number) => request<HistoryStorage>("/data/history/storage", { method: "PUT", body: JSON.stringify({ quota_bytes, retention_days }) }),
   historyJobs: () => request<HistoryJob[]>("/data/history/jobs"),

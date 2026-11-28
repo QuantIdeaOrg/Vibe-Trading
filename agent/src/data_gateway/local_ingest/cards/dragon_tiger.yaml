@@ -1,0 +1,121 @@
+name: dragon_tiger
+title: 龙虎榜
+card_version: 1
+
+grain: >-
+  一行 = 一只股票在一个交易日的一条上榜记录。同一股票同一天可能因多个上榜原因
+  出现多行，聚合到 (股票, 日期) 前必须先按 reason 去重或求和。
+primary_key:
+  - stock_code
+  - trade_date
+  - reason
+
+time:
+  field: trade_date
+  type: DATE
+  format: YYYY-MM-DD
+  timezone: Asia/Shanghai
+
+caliber:
+  adjustment: raw               # 东财 CLOSE_PRICE 为不复权当日收盘价
+  volume_unit: 股
+  amount_unit: 元
+
+source_strategy:
+  history: "eastmoney:datacenter-RPT_DAILYBILLBOARD_DETAILS"   # 按 TRADE_DATE 返回全市场
+
+columns:
+  - name: stock_code
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 标的代码（000001.SZ），由 SECURITY_CODE + 市场后缀归一
+
+  - name: trade_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: false
+    semantics: 上榜交易日
+
+  - name: name
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 证券简称（便于人工核对，不参与计算）
+
+  - name: close
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 当日收盘价（不复权）
+
+  - name: pct_chg
+    dtype: DOUBLE
+    unit: '%'
+    nullable: true
+    semantics: 当日涨跌幅
+
+  - name: net_buy
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 龙虎榜净买入额（买 - 卖）
+
+  - name: buy_amount
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 龙虎榜买入额
+
+  - name: sell_amount
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 龙虎榜卖出额
+
+  - name: billboard_amount
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 龙虎榜成交额（买方 + 卖方席位合计）
+
+  - name: amount
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 当日全市场成交额，用于计算上榜金额占比
+
+  - name: turnover_rate
+    dtype: DOUBLE
+    unit: '%'
+    nullable: true
+    semantics: 当日换手率
+
+  - name: amount_ratio
+    dtype: DOUBLE
+    unit: '%'
+    nullable: true
+    semantics: 龙虎榜成交额占当日总成交额比
+
+  - name: reason
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 上榜原因（主键组成部分，同股同日可多条）
+
+  - name: source
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 数据来源（当前仅 eastmoney）
+
+pit:
+  available: same_day_close
+  lag_days: 1
+
+freshness:
+  cadence: daily
+  warn_after_days: 3
+
+# 龙虎榜每日上榜 50–150 条量级；区间放宽到覆盖极端行情日与半日市。
+row_bounds: [20, 2000]

@@ -208,6 +208,10 @@ register_sessions_routes(app)
 from src.api.research_artifact_routes import register_research_artifact_routes  # noqa: E402
 register_research_artifact_routes(app)
 
+# --- Local dataset warehouse (own Parquet store, no external dependency) ---
+from src.data_gateway.local_ingest import register_local_data_routes  # noqa: E402
+register_local_data_routes(app)
+
 from src.api.research_lab_routes import register_research_lab_routes  # noqa: E402
 register_research_lab_routes(app, require_auth, require_settings_write_auth)
 
