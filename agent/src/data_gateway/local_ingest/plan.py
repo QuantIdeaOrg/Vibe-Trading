@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from typing import Any
 
 from . import cards as cards_module
 from . import fetchers, reader
@@ -181,3 +182,65 @@ def build_plan(
         estimated_rows=estimated,
         blockers=blockers,
     )
+
+
+def find_gaps(
+    dataset: str,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    *,
+    settings: LocalIngestSettings | None = None,
+) -> dict[str, Any]:
+    """Report trading days in range that have no partition on disk.
+
+    Differs from :func:`build_plan` in one decisive way: the default upper bound
+    is **today**, not the newest partition. A dataset that silently stopped
+    updating would otherwise look complete, because the newest partition would
+    also be the end of the range being checked.
+
+    Args:
+        dataset: Dataset name.
+        start_date: Lower bound; defaults to the first partition, or 90 days ago
+            when the dataset is empty.
+        end_date: Upper bound; defaults to today.
+        settings: Settings override.
+
+    Returns:
+        Coverage counts plus the most recent missing dates. ``missing_dates`` is
+        capped at 30 (newest kept) so one badly broken dataset cannot produce a
+        megabyte response; ``missing_count`` is always the true total.
+    """
+    resolved = settings or load_settings()
+    have = set(reader.partitions(resolved.dataset_root, dataset))
+    today = date.today().isoformat()
+
+    end = end_date or today
+    if start_date:
+        start = start_date
+    elif have:
+        start = min(have)
+    else:
+        start = (date.today() - timedelta(days=90)).isoformat()
+
+    expected = trading_dates(start, end)
+
+    # Today's session may still be running; counting it would report a gap every
+    # morning for a date whose data cannot exist yet.
+    if resolved.final_only:
+        expected = [value for value in expected if value < today]
+
+    missing = [value for value in expected if value not in have]
+    present = len(expected) - len(missing)
+
+    return {
+        "dataset": dataset,
+        "start_date": start,
+        "end_date": end,
+        "expected": len(expected),
+        "present": present,
+        "coverage": (present / len(expected)) if expected else 1.0,
+        "missing_count": len(missing),
+        "missing_dates": missing[-30:],
+        "oldest_missing": missing[0] if missing else None,
+        "newest_missing": missing[-1] if missing else None,
+    }

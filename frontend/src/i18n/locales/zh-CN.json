@@ -1890,7 +1890,11 @@
       "autoOn": "每日",
       "autoOff": "关闭",
       "autoHint": "每日自动回补最近 {{days}} 天",
-      "autoNeedsFlag": "已记下。但调度总开关未启用：需在 agent/.env 设置 VIBE_TRADING_LOCAL_INGEST_AUTO=1 后重启。"
+      "autoNeedsFlag": "已记下。但调度总开关未启用：需在 agent/.env 设置 VIBE_TRADING_LOCAL_INGEST_AUTO=1 后重启。",
+      "gaps": "数据完整性",
+      "gapsNone": "无缺口（{{expected}} 个交易日全覆盖）",
+      "gapsFound": "缺 {{count}} 天（覆盖 {{coverage}}%）",
+      "gapsFailed": "数据完整性读取失败"
     }
   },
   "alphaZoo": {

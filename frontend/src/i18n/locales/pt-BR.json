@@ -1896,7 +1896,11 @@
       "autoOn": "Daily",
       "autoOff": "Off",
       "autoHint": "Re-check the last {{days}} day(s) every day",
-      "autoNeedsFlag": "Saved. The scheduler switch is still off: set VIBE_TRADING_LOCAL_INGEST_AUTO=1 in agent/.env and restart."
+      "autoNeedsFlag": "Saved. The scheduler switch is still off: set VIBE_TRADING_LOCAL_INGEST_AUTO=1 in agent/.env and restart.",
+      "gaps": "Data completeness",
+      "gapsNone": "No gaps ({{expected}} trading days covered)",
+      "gapsFound": "{{count}} missing day(s) ({{coverage}}% covered)",
+      "gapsFailed": "Failed to read completeness data"
     }
   },
   "alphaZoo": {

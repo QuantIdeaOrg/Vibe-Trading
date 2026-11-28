@@ -270,6 +270,21 @@ def register_local_data_routes(app: FastAPI) -> None:
             "cron": scheduling_module.daily_cron_from_env(),
         }
 
+    @app.get("/data/local-datasets/{name}/gaps", dependencies=[Depends(require_auth)])
+    def local_dataset_gaps(
+        name: str,
+        start_date: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+        end_date: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    ) -> dict[str, Any]:
+        """Report trading days in range with no local partition.
+
+        The range defaults to *first partition .. today*, not *.. latest
+        partition*, so a dataset that quietly stopped updating surfaces a gap
+        instead of appearing complete.
+        """
+        settings = load_settings()
+        return plan_module.find_gaps(name, start_date, end_date, settings=settings)
+
     # --- ingest: plan / create / inspect / cancel -------------------------
 
     @app.post("/data/local-ingest/plan", dependencies=[Depends(require_auth)])

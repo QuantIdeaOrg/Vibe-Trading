@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 
 import {
   api,
+  type LocalDatasetGaps,
   type LocalDatasetRow,
   type LocalDatasetSample,
   type LocalDatasetsResponse,
@@ -468,21 +469,39 @@ function DatasetRow({
   const [sample, setSample] = useState<LocalDatasetSample | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
   const [sampleLoading, setSampleLoading] = useState(false);
+  const [gaps, setGaps] = useState<LocalDatasetGaps | null>(null);
+  const [gapsError, setGapsError] = useState<string | null>(null);
 
-  // Load once per expansion: the preview runs a duckdb query, so it must not
-  // fire for every collapsed row on the page.
+  // Load once per expansion: the preview runs a duckdb query and the gap scan
+  // walks the exchange calendar, so neither should fire for collapsed rows.
   useEffect(() => {
-    if (!expanded || !row.exists || sample || sampleLoading) return;
+    if (!expanded || !row.exists) return;
+    if (sample && gaps) return;
+    if (sampleLoading) return;
     setSampleLoading(true);
     setSampleError(null);
-    api
-      .localDatasetSample(row.name, 10)
-      .then(setSample)
-      .catch((reason) =>
-        setSampleError(reason instanceof Error ? reason.message : String(reason)),
-      )
+    void Promise.allSettled([
+      api.localDatasetSample(row.name, 10),
+      api.localDatasetGaps(row.name),
+    ])
+      .then(([sampleResult, gapsResult]) => {
+        if (sampleResult.status === "fulfilled") {
+          setSample(sampleResult.value);
+        } else {
+          const reason = sampleResult.reason;
+          setSampleError(reason instanceof Error ? reason.message : String(reason));
+        }
+        if (gapsResult.status === "fulfilled") {
+          setGaps(gapsResult.value);
+        } else {
+          // Surface it: a silently missing block reads as "no gaps", which is the
+          // most dangerous possible interpretation.
+          const reason = gapsResult.reason;
+          setGapsError(reason instanceof Error ? reason.message : String(reason));
+        }
+      })
       .finally(() => setSampleLoading(false));
-  }, [expanded, row.exists, row.name, sample, sampleLoading]);
+  }, [expanded, row.exists, row.name, sample, gaps, sampleLoading]);
 
   return (
     <>
@@ -594,8 +613,47 @@ function DatasetRow({
 
               {row.exists ? (
                 <div className="space-y-2 border-t border-border/60 pt-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-medium">{t("dataCatalog.local.preview")}</h3>
+                  {gaps ? (
+                    <div className="space-y-1">
+                      {/* Left-aligned on purpose: justify-between pushed this
+                          status off-screen once the 14-column preview table
+                          widened the parent cell past the viewport. */}
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <h3 className="shrink-0 text-sm font-medium">
+                          {t("dataCatalog.local.gaps")}
+                        </h3>
+                        <span
+                          className={cn(
+                            "text-xs",
+                            gaps.missing_count === 0
+                              ? "text-emerald-600 dark:text-emerald-500"
+                              : "text-amber-600 dark:text-amber-500",
+                          )}
+                        >
+                          {gaps.missing_count === 0
+                            ? `✓ ${t("dataCatalog.local.gapsNone", { expected: gaps.expected })}`
+                            : `⚠ ${t("dataCatalog.local.gapsFound", {
+                                count: gaps.missing_count,
+                                coverage: Math.round(gaps.coverage * 100),
+                              })}`}
+                        </span>
+                      </div>
+                      {gaps.missing_dates.length > 0 ? (
+                        <p className="break-all font-mono text-xs text-muted-foreground">
+                          {gaps.missing_dates.join(", ")}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : gapsError ? (
+                    <p className="text-xs text-destructive">
+                      {t("dataCatalog.local.gapsFailed")}: {gapsError}
+                    </p>
+                  ) : null}
+
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h3 className="shrink-0 text-sm font-medium">
+                      {t("dataCatalog.local.preview")}
+                    </h3>
                     {sample ? (
                       <span className="text-xs text-muted-foreground">
                         {t("dataCatalog.local.previewCaption", {

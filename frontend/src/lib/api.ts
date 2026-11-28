@@ -699,6 +699,18 @@ export interface LocalDatasetSample {
   undeclared_columns: string[];
   rows: Array<Record<string, unknown>>;
 }
+export interface LocalDatasetGaps {
+  dataset: string;
+  start_date: string;
+  end_date: string;
+  expected: number;
+  present: number;
+  coverage: number;
+  missing_count: number;
+  missing_dates: string[];
+  oldest_missing: string | null;
+  newest_missing: string | null;
+}
 export interface LocalIngestRequest {
   dataset: string;
   start_date: string;
@@ -779,6 +791,8 @@ export const api = {
     request<LocalDatasetSample>(
       `/data/local-datasets/${encodeURIComponent(name)}/sample?limit=${limit}`,
     ),
+  localDatasetGaps: (name: string) =>
+    request<LocalDatasetGaps>(`/data/local-datasets/${encodeURIComponent(name)}/gaps`),
   setLocalDatasetAuto: (name: string, enabled: boolean, lookbackDays?: number) =>
     request<{
       ok: boolean;
