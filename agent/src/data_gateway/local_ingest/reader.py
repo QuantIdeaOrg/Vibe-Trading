@@ -188,6 +188,7 @@ def read(
     start: str | None = None,
     end: str | None = None,
     *,
+    codes: list[str] | None = None,
     columns: list[str] | None = None,
     limit: int | None = None,
     settings: LocalIngestSettings | None = None,
@@ -196,14 +197,18 @@ def read(
 
     Args:
         dataset: Dataset name (directory under the warehouse root).
-        start: Inclusive lower bound on ``trade_date`` (``YYYY-MM-DD``).
-        end: Inclusive upper bound on ``trade_date``.
+        start: Inclusive lower bound on the partition date (``YYYY-MM-DD``).
+        end: Inclusive upper bound on the partition date.
+        codes: Optional ``stock_code`` filter, pushed into the query. Selecting a
+            handful of symbols out of a whole-market dataset is the normal case
+            for the backtest loader, and filtering after the fact would read
+            hundreds of thousands of irrelevant rows to throw them away.
         columns: Optional projection; ``None`` selects every column.
         limit: Optional row cap applied after ordering.
         settings: Settings override (defaults to the environment).
 
     Returns:
-        A DataFrame ordered by ``trade_date``; empty when the dataset is
+        A DataFrame ordered by the partition date; empty when the dataset is
         absent or the range has no partitions.
 
     Raises:
@@ -224,6 +229,10 @@ def read(
     if end:
         clauses.append(f"{key} <= ?")
         params.append(end)
+    if codes:
+        placeholders = ", ".join("?" for _ in codes)
+        clauses.append(f"stock_code IN ({placeholders})")
+        params.extend(codes)
 
     sql = f"SELECT {projection} FROM read_parquet(?, hive_partitioning=true)"
     if clauses:

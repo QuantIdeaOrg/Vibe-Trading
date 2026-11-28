@@ -61,6 +61,7 @@ VALID_SOURCES: set[str] = {
     "mt5",
     "b3_cotahist",
     "local",
+    "local_dataset",
     "auto",
 }
 
@@ -126,6 +127,7 @@ def _ensure_registered() -> None:
             "backtest.loaders.mt5_loader",
             "backtest.loaders.b3_cotahist_loader",
             "backtest.loaders.local_loader",
+            "backtest.loaders.local_dataset_loader",
         ]
         import importlib
 
@@ -189,6 +191,16 @@ FALLBACK_CHAINS: dict[str, list[str]] = {
         "yahoo",
         "akshare",
         "tushare",
+        # Self-collected warehouse. Placed last-but-one on purpose: adding a
+        # source to this list must not change what a default install does, and
+        # ``local_dataset`` defers whenever the warehouse cannot answer the whole
+        # request anyway. Users who want it preferred set
+        # MARKET_DATA_ORDER_A_SHARE=local_dataset,tencent,... — that variable only
+        # accepts a permutation of this list, so the entry has to exist here
+        # before it can be reordered.
+        "local_dataset",
+        # Per-symbol Parquet files the user maps explicitly; different contract
+        # from the warehouse above, so it stays last.
         "local",
     ],
     "us_equity": [
