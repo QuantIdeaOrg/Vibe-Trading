@@ -1885,7 +1885,12 @@
       "previewCaption": "来自 {{date}} 的前 {{count}} 行",
       "previewLoading": "正在读取样本…",
       "previewUndeclared": "数据中有卡片未声明的列：{{columns}}",
-      "previewEmpty": "该分区没有数据"
+      "previewEmpty": "该分区没有数据",
+      "auto": "定时",
+      "autoOn": "每日",
+      "autoOff": "关闭",
+      "autoHint": "每日自动回补最近 {{days}} 天",
+      "autoNeedsFlag": "已记下。但调度总开关未启用：需在 agent/.env 设置 VIBE_TRADING_LOCAL_INGEST_AUTO=1 后重启。"
     }
   },
   "alphaZoo": {

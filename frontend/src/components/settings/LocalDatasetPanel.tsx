@@ -84,6 +84,7 @@ export function LocalDatasetPanel() {
   const [planning, setPlanning] = useState(false);
   const [starting, setStarting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [autoNotice, setAutoNotice] = useState<string | null>(null);
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -163,6 +164,22 @@ export function LocalDatasetPanel() {
     }
   }
 
+  async function toggleAuto(name: string, enabled: boolean) {
+    setActionError(null);
+    setAutoNotice(null);
+    try {
+      const result = await api.setLocalDatasetAuto(name, enabled);
+      // This switch records per-dataset intent only; the scheduler flag decides
+      // whether the job exists at all, so say so instead of leaving it inert.
+      if (enabled && !result.scheduler_enabled) {
+        setAutoNotice(t("dataCatalog.local.autoNeedsFlag"));
+      }
+      await load(true);
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : String(reason));
+    }
+  }
+
   if (loading) {
     return <p className="text-sm text-muted-foreground">{t("dataCatalog.local.loading")}</p>;
   }
@@ -233,12 +250,13 @@ export function LocalDatasetPanel() {
                 <th className={head}>{t("dataCatalog.local.size")}</th>
                 <th className={head}>{t("dataCatalog.local.range")}</th>
                 <th className={head}>{t("dataCatalog.local.stale")}</th>
+                <th className={head}>{t("dataCatalog.local.auto")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td className={cell} colSpan={6}>
+                  <td className={cell} colSpan={7}>
                     <span className="text-muted-foreground">{t("dataCatalog.local.empty")}</span>
                   </td>
                 </tr>
@@ -249,12 +267,16 @@ export function LocalDatasetPanel() {
                     row={row}
                     expanded={expanded === row.name}
                     onToggle={() => setExpanded(expanded === row.name ? null : row.name)}
+                    onToggleAuto={() => void toggleAuto(row.name, !row.auto.enabled)}
                   />
                 ))
               )}
             </tbody>
           </table>
         </div>
+        {autoNotice ? (
+          <p className="text-xs text-amber-600 dark:text-amber-500">{autoNotice}</p>
+        ) : null}
       </section>
 
       {/* Ingest form */}
@@ -433,10 +455,12 @@ function DatasetRow({
   row,
   expanded,
   onToggle,
+  onToggleAuto,
 }: {
   row: LocalDatasetRow;
   expanded: boolean;
   onToggle: () => void;
+  onToggleAuto: () => void;
 }) {
   const { t } = useTranslation();
   const Icon = expanded ? ChevronDown : ChevronRight;
@@ -484,10 +508,29 @@ function DatasetRow({
         <td className={cn(cell, staleClass(row.stale_days))}>
           {row.stale_days === null ? "—" : `${row.stale_days}d`}
         </td>
+        <td className={cell}>
+          <button
+            type="button"
+            onClick={(event) => {
+              // The row itself toggles expansion; this must not also collapse it.
+              event.stopPropagation();
+              onToggleAuto();
+            }}
+            className={cn(
+              "rounded px-2 py-0.5 text-xs",
+              row.auto.enabled
+                ? "bg-primary/10 font-medium text-primary"
+                : "text-muted-foreground hover:bg-muted/60",
+            )}
+            title={t("dataCatalog.local.autoHint", { days: row.auto.lookback_days })}
+          >
+            {row.auto.enabled ? t("dataCatalog.local.autoOn") : t("dataCatalog.local.autoOff")}
+          </button>
+        </td>
       </tr>
       {expanded ? (
         <tr className={tableBodyRow}>
-          <td className={cell} colSpan={6}>
+          <td className={cell} colSpan={7}>
             <div className="space-y-3 py-1">
               {row.grain ? (
                 <p className="text-sm">

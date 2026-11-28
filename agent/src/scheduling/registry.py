@@ -177,6 +177,31 @@ def _br_data_run_sync() -> None:
         raise RuntimeError(f"Brazilian dataset sync failed for: {', '.join(failed)}")
 
 
+def _local_ingest_run_daily() -> None:
+    """Run one unattended daily pass into the local dataset warehouse.
+
+    Backs the ``local_ingest.run_daily`` key. Zero-arg by contract: dataset
+    enrollment and lookback come from the ``local_ingest_auto`` table, never
+    from the job. Partial failures are raised so the executor records them and
+    applies its existing retry budget — returning quietly would mark the night
+    as successful and leave the gap in place.
+
+    The import is deferred so ``pandas``/``duckdb`` are not paid for at startup,
+    and so the scheduler package keeps no import-time dependency on the data
+    layer.
+    """
+    from src.data_gateway.local_ingest.run import run_daily_incremental
+
+    report = run_daily_incremental()
+    failed = sorted(
+        str(item.get("dataset", "?"))
+        for item in report
+        if item.get("state") in {"failed", "partial", "blocked"}
+    )
+    if failed:
+        raise RuntimeError(f"local ingest failed for: {', '.join(failed)}")
+
+
 # ---------------------------------------------------------------------------
 # Production allowlist — the ONLY name→callable surface (module docstring).
 #
@@ -189,4 +214,5 @@ def _br_data_run_sync() -> None:
 _INTERNAL_CALLABLES: dict[str, InternalRunnable] = {
     "memory.consolidate": _memory_consolidate,
     "br_data.run_sync": _br_data_run_sync,
+    "local_ingest.run_daily": _local_ingest_run_daily,
 }

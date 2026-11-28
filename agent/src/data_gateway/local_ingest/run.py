@@ -10,14 +10,16 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
 from . import cards as cards_module
 from . import contract, fetchers, reader
 from .errors import classify, is_retryable
-from .plan import Plan
+from .plan import Plan, build_plan
 from .settings import LocalIngestSettings, load_settings
 from .store import IngestStore, JobRow, _now
 
@@ -219,3 +221,97 @@ def start_in_background(
                 store.close()
 
     threading.Thread(target=_worker, name=f"local-ingest-{job_id}", daemon=True).start()
+
+
+def run_daily_incremental(
+    *,
+    settings: LocalIngestSettings | None = None,
+    today: date | None = None,
+) -> list[dict[str, Any]]:
+    """Collect the recent window for every dataset enrolled in the daily job.
+
+    Zero-argument by contract: it backs ``local_ingest.run_daily`` in the
+    scheduler's internal-callable allowlist, which cannot pass parameters. Which
+    datasets run, and how far back they look, therefore come from the
+    ``local_ingest_auto`` table.
+
+    Recent days are re-checked rather than skipped by date alone. A small overlap
+    is cheap (``plan`` skips partitions that already exist) and is what repairs a
+    night that failed.
+
+    Args:
+        settings: Settings override.
+        today: Reference date, injectable for tests.
+
+    Returns:
+        One report per dataset, ``state`` among ``completed`` / ``partial`` /
+        ``failed`` / ``skipped`` / ``blocked``. The caller decides whether that
+        counts as a failed scheduled attempt.
+    """
+    resolved = settings or load_settings()
+    reference = today or date.today()
+
+    store = IngestStore(resolved.db_path)
+    try:
+        targets = store.auto_targets()
+        if not targets:
+            logger.info("local_ingest: daily job has no enrolled datasets")
+            return []
+
+        # A manual job may already be writing; two writers would race on the same
+        # partitions, and the store models one running job by design.
+        running = store.running_job()
+        if running is not None:
+            logger.info(
+                "local_ingest: daily job skipped, %s is already running", running.job_id
+            )
+            return [
+                {
+                    "dataset": "-",
+                    "state": "skipped",
+                    "reason": f"job {running.job_id} is running",
+                }
+            ]
+
+        reports: list[dict[str, Any]] = []
+        for target in targets:
+            dataset = str(target["dataset"])
+            lookback = int(target["lookback_days"])
+            start = (reference - timedelta(days=lookback)).isoformat()
+            end = reference.isoformat()
+
+            plan = build_plan(dataset, start, end, settings=resolved)
+            if not plan.writable:
+                reports.append({"dataset": dataset, "state": "blocked", "blockers": plan.blockers})
+                continue
+            if not plan.pending:
+                reports.append({"dataset": dataset, "state": "skipped", "reason": "already current"})
+                continue
+
+            job_id = store.create_job(
+                dataset=dataset,
+                start_date=start,
+                end_date=end,
+                dates=plan.dates,
+                existing=plan.existing,
+                blockers=plan.blockers,
+                schedule="daily",
+            )
+            job = execute(job_id, plan, store=store, settings=resolved)
+            reports.append(
+                {
+                    "dataset": dataset,
+                    "job_id": job_id,
+                    "state": job.state if job is not None else "failed",
+                    "rows": job.rows_written if job is not None else 0,
+                }
+            )
+            logger.info(
+                "local_ingest: daily %s -> %s (%s rows)",
+                dataset,
+                reports[-1]["state"],
+                reports[-1]["rows"],
+            )
+        return reports
+    finally:
+        store.close()

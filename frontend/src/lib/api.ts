@@ -643,9 +643,14 @@ export interface LocalDatasetWarning {
   code: string;
   detail: string;
 }
+export interface LocalDatasetAuto {
+  enabled: boolean;
+  lookback_days: number;
+}
 export interface LocalDatasetRow {
   name: string;
   title: string;
+  auto: LocalDatasetAuto;
   grain: string | null;
   primary_key: string[];
   columns: LocalDatasetColumn[];
@@ -774,6 +779,17 @@ export const api = {
     request<LocalDatasetSample>(
       `/data/local-datasets/${encodeURIComponent(name)}/sample?limit=${limit}`,
     ),
+  setLocalDatasetAuto: (name: string, enabled: boolean, lookbackDays?: number) =>
+    request<{
+      ok: boolean;
+      enabled: boolean;
+      lookback_days: number;
+      scheduler_enabled: boolean;
+      cron: string;
+    }>(`/data/local-datasets/${encodeURIComponent(name)}/auto`, {
+      method: "POST",
+      body: JSON.stringify({ enabled, lookback_days: lookbackDays }),
+    }),
   planLocalIngest: (body: LocalIngestRequest) =>
     request<LocalIngestPlan>("/data/local-ingest/plan", {
       method: "POST",

@@ -1891,7 +1891,12 @@
       "previewCaption": "First {{count}} row(s) from {{date}}",
       "previewLoading": "Loading sample…",
       "previewUndeclared": "Columns present in data but not declared: {{columns}}",
-      "previewEmpty": "This partition is empty"
+      "previewEmpty": "This partition is empty",
+      "auto": "Daily",
+      "autoOn": "Daily",
+      "autoOff": "Off",
+      "autoHint": "Re-check the last {{days}} day(s) every day",
+      "autoNeedsFlag": "Saved. The scheduler switch is still off: set VIBE_TRADING_LOCAL_INGEST_AUTO=1 in agent/.env and restart."
     }
   },
   "alphaZoo": {

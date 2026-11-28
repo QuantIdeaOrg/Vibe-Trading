@@ -89,6 +89,8 @@ from typing import Callable, Optional, Sequence
 
 from src.br_data.scheduling import daily_cron_from_env as _br_data_daily_cron
 from src.br_data.scheduling import sync_job_enabled as _br_data_sync_enabled
+from src.data_gateway.local_ingest.scheduling import auto_enabled as _local_ingest_auto_enabled
+from src.data_gateway.local_ingest.scheduling import daily_cron_from_env as _local_ingest_daily_cron
 from src.memory.consolidation import consolidation_enabled as _memory_consolidation_enabled
 from src.scheduled_research.models import (
     JobStatus,
@@ -270,6 +272,20 @@ _SYSTEM_JOB_SPECS: tuple[SystemJobSpec, ...] = (
         internal_callable="br_data.run_sync",
         title="Brazilian dataset sync",
         enabled_predicate=_br_data_sync_enabled,
+    ),
+    # Unattended collection into the local dataset warehouse. The cron derives
+    # from VIBE_TRADING_LOCAL_INGEST_CRON (default weekdays 19:00 Shanghai) and
+    # drives the first seed only; local edits to the row are trusted afterwards.
+    # The flag defaults to off, so enabling the scheduler never starts writing
+    # data on its own; the per-dataset switch lives in the local_ingest_auto
+    # table, not here.
+    SystemJobSpec(
+        id="system:local-ingest-daily",
+        schedule_fn=_local_ingest_daily_cron,
+        timezone="Asia/Shanghai",
+        internal_callable="local_ingest.run_daily",
+        title="Local dataset ingest",
+        enabled_predicate=_local_ingest_auto_enabled,
     ),
 )
 

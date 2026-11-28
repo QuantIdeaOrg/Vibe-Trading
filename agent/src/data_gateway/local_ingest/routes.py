@@ -19,6 +19,7 @@ from . import cards as cards_module
 from . import plan as plan_module
 from . import reader
 from . import run as run_module
+from . import scheduling as scheduling_module
 from .settings import LocalIngestSettings, load_settings
 from .store import IngestStore
 
@@ -38,6 +39,13 @@ class LocalIngestCreateRequest(LocalIngestPlanRequest):
     """Plan request plus the scheduling intent."""
 
     schedule: Literal["manual", "daily"] = "manual"
+
+
+class LocalAutoRequest(BaseModel):
+    """Per-dataset enrollment in the unattended daily job."""
+
+    enabled: bool
+    lookback_days: int | None = Field(default=None, ge=1, le=30)
 
 
 def _stale_days(latest: str | None) -> int | None:
@@ -67,10 +75,12 @@ def _dataset_payload(
     card: cards_module.DatasetCard | None,
     stats: reader.DatasetStats,
     warnings: list[dict[str, str]],
+    auto: dict[str, Any],
 ) -> dict[str, Any]:
     """Merge a card with on-disk statistics into one UI row."""
     payload: dict[str, Any] = {
         "name": name,
+        "auto": auto,
         "title": card.title if card else name,
         "grain": card.grain if card else None,
         "primary_key": card.primary_key if card else [],
@@ -121,6 +131,16 @@ def register_local_data_routes(app: FastAPI) -> None:
         cards = {card.name: card for card in cards_module.load_all(settings=settings, refresh=refresh)}
         on_disk = reader.datasets(settings.dataset_root)
 
+        # Keep the daily-job enrollment table in step with the cards. New rows are
+        # seeded disabled: the scheduler flag decides whether the job exists at
+        # all, this table decides which datasets it touches.
+        store = IngestStore(settings.db_path)
+        try:
+            store.seed_auto(sorted(cards))
+            auto_settings = store.auto_settings()
+        finally:
+            store.close()
+
         rows: list[dict[str, Any]] = []
         for name in sorted(set(cards) | set(on_disk)):
             card = cards.get(name)
@@ -134,7 +154,8 @@ def register_local_data_routes(app: FastAPI) -> None:
                 except Exception as exc:  # noqa: BLE001 - drift check is advisory
                     logger.warning("local_ingest: schema drift check failed for %s: %s", name, exc)
                     warnings = [{"code": "schema_unreadable", "detail": f"{name}: {exc}"}]
-            rows.append(_dataset_payload(name, card, stats, warnings))
+            auto = auto_settings.get(name, {"enabled": False, "lookback_days": 3})
+            rows.append(_dataset_payload(name, card, stats, warnings, auto))
 
         total_rows = sum(row["rows"] or 0 for row in rows)
         total_bytes = sum(row["bytes"] or 0 for row in rows)
@@ -219,6 +240,34 @@ def register_local_data_routes(app: FastAPI) -> None:
             "columns": columns,
             "undeclared_columns": sorted(set(actual_by_name) - declared),
             "rows": rows,
+        }
+
+    @app.post("/data/local-datasets/{name}/auto", dependencies=[Depends(require_auth)])
+    def local_dataset_set_auto(name: str, req: LocalAutoRequest) -> dict[str, Any]:
+        """Enroll or remove a dataset from the unattended daily job.
+
+        Records per-dataset intent only. Nothing runs unless
+        ``VIBE_TRADING_LOCAL_INGEST_AUTO`` is enabled, which is echoed back so the
+        UI can say so instead of leaving an inert-looking switch.
+        """
+        settings = load_settings()
+        if cards_module.load(name, settings=settings) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"cards/{name}.yaml 不存在或格式非法",
+            )
+
+        store = IngestStore(settings.db_path)
+        try:
+            row = store.set_auto(name, enabled=req.enabled, lookback_days=req.lookback_days)
+        finally:
+            store.close()
+
+        return {
+            "ok": True,
+            **row,
+            "scheduler_enabled": scheduling_module.auto_enabled(),
+            "cron": scheduling_module.daily_cron_from_env(),
         }
 
     # --- ingest: plan / create / inspect / cancel -------------------------

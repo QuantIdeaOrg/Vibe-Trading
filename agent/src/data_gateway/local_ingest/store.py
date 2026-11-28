@@ -52,6 +52,16 @@ CREATE TABLE IF NOT EXISTS local_ingest_chunks (
 
 CREATE INDEX IF NOT EXISTS idx_local_chunks_state
   ON local_ingest_chunks (job_id, state);
+
+-- Which datasets the unattended daily job collects, and how far back it looks.
+-- Deliberately separate from the scheduler's env flag: that flag decides whether
+-- the job exists, this table decides what it touches.
+CREATE TABLE IF NOT EXISTS local_ingest_auto (
+  dataset       TEXT PRIMARY KEY,
+  enabled       INTEGER NOT NULL DEFAULT 0,
+  lookback_days INTEGER NOT NULL DEFAULT 3,
+  updated_at    TEXT NOT NULL
+);
 """
 
 #: Job lifecycle. ``partial`` means "some dates failed, the rest are usable".
@@ -304,6 +314,93 @@ class IngestStore:
                 (state, rows_written, error, _now(), job_id, trade_date),
             )
         self.recount(job_id)
+
+    # --- daily-job enrollment ---------------------------------------------
+
+    def auto_settings(self) -> dict[str, dict[str, Any]]:
+        """Enrollment rows keyed by dataset, including disabled ones."""
+        rows = self._conn.execute(
+            "SELECT dataset, enabled, lookback_days FROM local_ingest_auto"
+        ).fetchall()
+        return {
+            row["dataset"]: {
+                "enabled": bool(row["enabled"]),
+                "lookback_days": int(row["lookback_days"]),
+            }
+            for row in rows
+        }
+
+    def auto_targets(self) -> list[dict[str, Any]]:
+        """Datasets the daily job should collect, sorted for stable runs."""
+        rows = self._conn.execute(
+            "SELECT dataset, lookback_days FROM local_ingest_auto "
+            "WHERE enabled = 1 ORDER BY dataset"
+        ).fetchall()
+        return [
+            {"dataset": row["dataset"], "lookback_days": int(row["lookback_days"])}
+            for row in rows
+        ]
+
+    def set_auto(
+        self,
+        dataset: str,
+        *,
+        enabled: bool,
+        lookback_days: int | None = None,
+    ) -> dict[str, Any]:
+        """Upsert one dataset's enrollment.
+
+        Args:
+            dataset: Dataset name.
+            enabled: Whether the daily job should collect it.
+            lookback_days: Days to re-check each run, clamped to 1–30. Omitted
+                values keep the existing setting (3 on first insert). A small
+                lookback is intentional: re-checking recent days is cheap and
+                repairs gaps left by a failed night.
+
+        Returns:
+            The stored row.
+        """
+        current = self._conn.execute(
+            "SELECT lookback_days FROM local_ingest_auto WHERE dataset = ?", (dataset,)
+        ).fetchone()
+        fallback = int(current["lookback_days"]) if current is not None else 3
+        days = max(1, min(int(fallback if lookback_days is None else lookback_days), 30))
+
+        with self._conn:
+            self._conn.execute(
+                "INSERT INTO local_ingest_auto (dataset, enabled, lookback_days, updated_at) "
+                "VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(dataset) DO UPDATE SET "
+                "enabled = excluded.enabled, "
+                "lookback_days = excluded.lookback_days, "
+                "updated_at = excluded.updated_at",
+                (dataset, 1 if enabled else 0, days, _now()),
+            )
+        return {"dataset": dataset, "enabled": enabled, "lookback_days": days}
+
+    def seed_auto(self, datasets: list[str], *, lookback_days: int = 3) -> int:
+        """Insert a default enrollment row for datasets that have none.
+
+        Rows are seeded **disabled**. The env flag decides whether the job is
+        seeded at all; this switch decides which datasets it touches. Seeding
+        enabled would let a fresh install begin writing unattended on day one.
+
+        Returns:
+            Number of rows inserted.
+        """
+        inserted = 0
+        now = _now()
+        days = max(1, min(int(lookback_days), 30))
+        with self._conn:
+            for dataset in datasets:
+                cursor = self._conn.execute(
+                    "INSERT OR IGNORE INTO local_ingest_auto "
+                    "(dataset, enabled, lookback_days, updated_at) VALUES (?, 0, ?, ?)",
+                    (dataset, days, now),
+                )
+                inserted += cursor.rowcount
+        return inserted
 
     def recount(self, job_id: str) -> JobRow | None:
         """Recompute job counters from chunk rows and persist them.
