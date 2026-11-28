@@ -1,0 +1,118 @@
+name: security_master
+title: 证券主数据
+card_version: 1
+
+grain: >-
+  一行 = 一只证券在一个抓取日的登记状态（股票或 ETF）。
+  这是**快照表**而非时序面板：同一天抓两次结果一致，不同天抓才是"那天的样子"。
+  所以分区键是 `snapshot_date`（抓取日），主键含它。
+
+primary_key:
+  - security_code
+  - snapshot_date
+
+time:
+  field: snapshot_date
+  type: DATE
+  format: YYYY-MM-DD
+  timezone: Asia/Shanghai
+
+partition:
+  key: snapshot_date      # 不是 trade_date：这份数据描述"当天登记了哪些证券"
+
+caliber:
+  adjustment: not_applicable
+  volume_unit: not_applicable
+  amount_unit: not_applicable
+
+source_strategy:
+  history: "tushare:stock_basic + fund_basic"   # 单次全量，不需要按日期分批
+
+columns:
+  - name: security_code
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 证券代码，含市场后缀（000001.SZ / 561270.SH），取自 tushare ts_code
+
+  - name: snapshot_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: false
+    semantics: >-
+      抓取日。用它回答"某个时点市面上有哪些证券"，
+      这也是避免回测幸存者偏差的依据。
+
+  - name: name
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 证券简称
+
+  - name: market
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: >-
+      板块。股票取上游原值（主板 / 创业板 / 科创板 / 北交所）；
+      ETF 统一写 "ETF"，因为上游把 ETF 混在 fund_type 的"股票型"里，没有独立标签。
+
+  - name: exchange
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 交易所代码 SSE / SZSE / BSE。ETF 由代码后缀推出
+
+  - name: list_status
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: >-
+      上市状态：L=上市中、D=已退市、P=暂停上市。
+      实测全市场 L 5,581 只、D 344 只；ETF 侧 L 1,745 / D 130。
+
+  - name: list_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: true
+    semantics: >-
+      上市日。ETF 常有缺失（实测 1,944 只里 71 只为空），
+      因为上游基金表对部分品种未填 list_date——不要据此判定"未上市"。
+
+  - name: delist_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: true
+    semantics: 退市日，仅 list_status=D 时有值
+
+  - name: is_etf
+    dtype: BOOLEAN
+    unit: not_applicable
+    nullable: false
+    semantics: >-
+      是否 ETF。判定规则：上游基金简称含 "ETF" 且不含 "联接"（后者是场外联接基金）。
+      实测 1,944 只，代码前缀全部落在场内段（15/51/52/53/55/56/58）。
+      单纯按前缀筛会误收 731 只 LOF/FOF，所以必须以简称为准。
+
+  - name: industry
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 所属行业（上游 stock_basic.industry，如"专用机械"）。ETF 恒为空
+
+  - name: source
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 数据来源（当前仅 tushare）
+
+pit:
+  available: same_day_close
+  lag_days: 0
+
+freshness:
+  cadence: daily
+  warn_after_days: 7
+
+# 实测 2026-11-28：股票 5,581 + ETF 1,944 = 7,525 行。
+row_bounds: [1000, 9000]

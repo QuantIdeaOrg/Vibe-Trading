@@ -73,6 +73,14 @@ def _align_to_card(frame: pd.DataFrame, card: cards_module.DatasetCard) -> pd.Da
             ).astype("Int64")
         elif target == "VARCHAR":
             aligned[column.name] = aligned[column.name].astype("string")
+        elif target == "DATE":
+            # Leave fully-populated date columns as YYYY-MM-DD strings: DuckDB
+            # already infers DATE from them. But a column with missing values
+            # comes back as object dtype and lands as VARCHAR, so convert those
+            # explicitly to real date objects (None stays None).
+            parsed = pd.to_datetime(aligned[column.name], errors="coerce")
+            if parsed.isna().any():
+                aligned[column.name] = parsed.dt.date.where(parsed.notna(), None)
     return aligned
 
 
@@ -255,7 +263,11 @@ def execute(
             )
             continue
 
-        target = partition_path(settings, plan.dataset, chunk)
+        # The partition column comes from the card, not a fixed "trade_date":
+        # snapshot datasets (security_master) key on snapshot_date, and writing
+        # them under trade_date= would land the data in a directory that the
+        # reader never looks at.
+        target = partition_path(settings, plan.dataset, chunk, card.partition_key)
         try:
             written = reader.write_partition(frame, target)
         except Exception as exc:  # noqa: BLE001 - recorded, then the next date runs

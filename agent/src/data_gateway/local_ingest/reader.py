@@ -189,6 +189,7 @@ def read(
     end: str | None = None,
     *,
     codes: list[str] | None = None,
+    code_column: str = "stock_code",
     columns: list[str] | None = None,
     limit: int | None = None,
     settings: LocalIngestSettings | None = None,
@@ -231,7 +232,7 @@ def read(
         params.append(end)
     if codes:
         placeholders = ", ".join("?" for _ in codes)
-        clauses.append(f"stock_code IN ({placeholders})")
+        clauses.append(f"{code_column} IN ({placeholders})")
         params.extend(codes)
 
     sql = f"SELECT {projection} FROM read_parquet(?, hive_partitioning=true)"

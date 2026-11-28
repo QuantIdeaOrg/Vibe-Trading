@@ -1,0 +1,67 @@
+name: fund_adj
+title: 场内基金复权因子
+card_version: 1
+
+grain: >-
+  一行 = 一只场内基金（ETF / LOF）在一个交易日的累计复权因子。
+  与 `adj_factor` 完全同构，只是覆盖另一批标的——两者不能混用：
+  `adj_factor` 里没有任何 ETF，`fund_adj` 里没有任何股票（实测 overlap = 0）。
+
+primary_key:
+  - security_code
+  - trade_date
+
+time:
+  field: trade_date
+  type: DATE
+  format: YYYY-MM-DD
+  timezone: Asia/Shanghai
+
+caliber:
+  adjustment: not_applicable
+  volume_unit: not_applicable
+  amount_unit: not_applicable
+
+source_strategy:
+  history: "tushare:fund_adj"
+
+columns:
+  - name: security_code
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 基金代码（510880.SH），取自 tushare ts_code
+
+  - name: trade_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: false
+    semantics: 交易日
+
+  - name: adj_factor
+    dtype: DOUBLE
+    unit: 倍数
+    nullable: false
+    semantics: >-
+      累计复权因子。约 75% 的场内基金恒为 1.0（不分红、不拆分），
+      但分配类品种会逐年递增——实测 510880 上证红利ETF 每年 1 月分红，
+      因子 1.58 → 1.66 → 1.73 → 1.81（2024~2026）。
+      **因子恰为 1.0 不代表可以跳过采集**：它明天可能就变了。
+
+  - name: source
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 数据来源（当前仅 tushare）
+
+pit:
+  available: same_day_close
+  lag_days: 1
+
+freshness:
+  cadence: daily
+  warn_after_days: 3
+
+# 实测 2026-11-27：2,242 只（含 LOF），比同日 fund_daily 的 2,220 多 23 只
+# （停牌但有因子的）。etf_daily 消费时会用 security_master 过滤掉 LOF。
+row_bounds: [500, 5000]

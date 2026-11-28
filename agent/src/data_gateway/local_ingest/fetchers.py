@@ -399,12 +399,24 @@ def _tushare_client() -> Any:
     return ts.pro_api(token)
 
 
-def _normalise_tushare(frame: pd.DataFrame | None, card: DatasetCard) -> pd.DataFrame:
+def _normalise_tushare(
+    frame: pd.DataFrame | None,
+    card: DatasetCard,
+    *,
+    code_column: str = "stock_code",
+) -> pd.DataFrame:
     """Rename tushare's ``ts_code`` and convert its ``YYYYMMDD`` date.
 
     Every tushare endpoint used here shares this shape, so the two conversions
     live in one place — a dataset that forgets them fails rule 1 loudly rather
     than writing a date string that never matches its partition.
+
+    Args:
+        frame: Raw tushare frame.
+        card: Target card (used only for the empty case's column shape).
+        code_column: Card column that ``ts_code`` maps to. Stock datasets use
+            ``stock_code``; security-master derives and fund datasets use
+            ``security_code``.
 
     Deliberately does **not** project onto the card's columns: callers that derive
     extra fields (``moneyflow.main_net``) must add them before the projection, and
@@ -413,7 +425,7 @@ def _normalise_tushare(frame: pd.DataFrame | None, card: DatasetCard) -> pd.Data
     if frame is None or frame.empty:
         return _empty(card)
 
-    normalised = frame.rename(columns={"ts_code": "stock_code"}).copy()
+    normalised = frame.rename(columns={"ts_code": code_column}).copy()
     normalised["trade_date"] = pd.to_datetime(
         normalised["trade_date"], format="%Y%m%d", errors="coerce"
     ).dt.strftime("%Y-%m-%d")
@@ -460,6 +472,197 @@ def fetch_daily_kline(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
     return _normalise_tushare(frame, card).reindex(columns=card.column_names)
 
 
+#: tushare stock_basic columns worth keeping.
+_SECURITY_STOCK_FIELDS = (
+    "ts_code,name,industry,market,exchange,list_status,list_date,delist_date"
+)
+
+
+def _clean_code(code: Any) -> str:
+    """Return the code unchanged.
+
+    tushare marks one delisted row as ``T600018.SH`` and, tempting as it is to
+    strip the ``T`` so the code joins against bars, doing so is wrong: ``600018.SH``
+    is **already taken** by the replacement listing. The two rows are the same
+    ticker at different times —
+
+        T600018.SH  上港集箱(退)   list 2000-07-19  delist 2006-10-20
+         600018.SH  上港集团       list 2006-10-26  (still listed)
+
+    Stripping the prefix collapses them into one ``security_code`` and violates
+    the primary key, which is exactly how the first attempt failed. The marker
+    stays; the row is simply out of range for any modern backtest.
+    """
+    return str(code or "").strip()
+
+
+def _iso_date(value: Any) -> str | None:
+    """Convert a tushare ``YYYYMMDD`` cell to ``YYYY-MM-DD``, blank to None."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text or text.lower() in {"nan", "none", "nat"}:
+        return None
+    if len(text) == 8 and text.isdigit():
+        return f"{text[:4]}-{text[4:6]}-{text[6:]}"
+    return text[:10]
+
+
+def fetch_security_master(snapshot_date: str, *, card: DatasetCard) -> pd.DataFrame:
+    """Snapshot every listed security: stocks plus on-exchange ETFs.
+
+    Stocks come from ``stock_basic`` in both ``L`` and ``D`` states. Delisted rows
+    are kept deliberately — "this code delisted in 2019" is exactly the fact that
+    a backtest needs to avoid selecting a company that no longer exists, and
+    dropping them would leave "code unknown" indistinguishable from "delisted".
+
+    ETFs are identified by name rather than by code prefix: ``fund_basic`` has no
+    ETF label, and filtering on the ``15/16`` prefixes would sweep in 731 LOF/FOF
+    funds while missing 96 real ETFs that use the newer ``52`` block.
+    """
+    pro = _tushare_client()
+
+    stock_frames: list[pd.DataFrame] = []
+    for status in ("L", "D"):
+        chunk = pro.stock_basic(
+            exchange="", list_status=status, fields=_SECURITY_STOCK_FIELDS
+        )
+        if chunk is not None and not chunk.empty:
+            stock_frames.append(chunk)
+
+    records: list[dict[str, Any]] = []
+    for frame in stock_frames:
+        for row in frame.to_dict("records"):
+            records.append(
+                {
+                    "security_code": _clean_code(row.get("ts_code")),
+                    "snapshot_date": snapshot_date,
+                    "name": row.get("name"),
+                    "market": row.get("market"),
+                    "exchange": row.get("exchange"),
+                    "list_status": row.get("list_status"),
+                    "list_date": _iso_date(row.get("list_date")),
+                    "delist_date": _iso_date(row.get("delist_date")),
+                    "is_etf": False,
+                    "industry": row.get("industry"),
+                    "source": "tushare",
+                }
+            )
+
+    funds = pro.fund_basic(market="E")
+    if funds is not None and not funds.empty:
+        names = funds["name"].fillna("")
+        core = funds[names.str.contains("ETF", na=False) & ~names.str.contains("联接", na=False)]
+        for row in core.to_dict("records"):
+            code = str(row.get("ts_code") or "")
+            suffix = code.rsplit(".", 1)[-1] if "." in code else ""
+            records.append(
+                {
+                    "security_code": _clean_code(code),
+                    "snapshot_date": snapshot_date,
+                    "name": row.get("name"),
+                    "market": "ETF",
+                    "exchange": {"SH": "SSE", "SZ": "SZSE", "BJ": "BSE"}.get(suffix),
+                    "list_status": row.get("status"),
+                    "list_date": _iso_date(row.get("list_date")),
+                    "delist_date": _iso_date(row.get("delist_date")),
+                    "is_etf": True,
+                    "industry": None,
+                    "source": "tushare",
+                }
+            )
+
+    if not records:
+        return _empty(card)
+
+    frame = pd.DataFrame(records)
+    return frame.reindex(columns=card.column_names)
+
+
+def _etf_universe(day: str) -> set[str]:
+    """ETF codes listed on *day*.
+
+    ``fund_daily`` and ``fund_adj`` cover LOF and closed-end funds as well as ETFs
+    (prefixes 16xxxx and 50xxxx). Filtering by code prefix already proved wrong in
+    both directions — 96 real ETFs sit in the newer 52 block, and 731 LOF/FOF
+    share the 15/16 prefixes — so the authority is ``security_master.is_etf``.
+
+    Derived per *day* rather than taken from the newest snapshot: replaying 2024
+    with today's ETF list would silently exclude funds that have since closed.
+    Falls back to a live ``fund_basic`` query only when the master is unavailable,
+    which is the current-list approximation the derivation exists to avoid.
+
+    Returns:
+        The ETF code set; empty when neither source is usable, which makes the
+        caller skip the day rather than store non-ETF rows.
+    """
+    try:
+        from src.data_gateway.local_ingest.settings import load_settings
+        from src.data_gateway.local_ingest.universe import universe_at
+
+        derived = universe_at(day, etf_only=True, settings=load_settings())
+        if derived:
+            return derived
+        logger.warning(
+            "local_ingest: universe_at(%s) returned no ETFs; falling back to "
+            "the upstream current list",
+            day,
+        )
+    except Exception as exc:  # noqa: BLE001 - fall through to the upstream query
+        logger.warning("local_ingest: universe derivation failed (%s)", exc)
+
+    funds = _tushare_client().fund_basic(market="E")
+    if funds is None or funds.empty:
+        return set()
+    names = funds["name"].fillna("")
+    core = funds[names.str.contains("ETF", na=False) & ~names.str.contains("联接", na=False)]
+    return set(core["ts_code"].astype(str))
+
+
+def _keep_etf_only(
+    frame: pd.DataFrame,
+    card: DatasetCard,
+    *,
+    dataset: str,
+    day: str,
+) -> pd.DataFrame:
+    """Drop LOF / closed-end funds so the dataset holds ETFs only."""
+    universe = _etf_universe(day)
+    if not universe:
+        logger.warning(
+            "local_ingest: %s skipped — no ETF universe available for %s "
+            "(security_master empty and fund_basic unusable)",
+            dataset,
+            day,
+        )
+        return _empty(card)
+    kept = frame[frame["security_code"].astype(str).isin(universe)]
+    dropped = len(frame) - len(kept)
+    if dropped:
+        logger.debug(
+            "local_ingest: %s dropped %d non-ETF rows for %s", dataset, dropped, day
+        )
+    return kept.reindex(columns=card.column_names)
+
+
+def fetch_fund_adj(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
+    """Fetch one day of adjustment factors for on-exchange funds, ETFs only."""
+    frame = _tushare_client().fund_adj(trade_date=trade_date.replace("-", ""))
+    normalised = _normalise_tushare(frame, card, code_column="security_code")
+    if normalised.empty:
+        return normalised
+    return _keep_etf_only(normalised, card, dataset="fund_adj", day=trade_date)
+
+
+def fetch_etf_daily(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
+    """Fetch one day of raw ETF OHLCV, excluding LOF and closed-end funds."""
+    frame = _tushare_client().fund_daily(trade_date=trade_date.replace("-", ""))
+    normalised = _normalise_tushare(frame, card, code_column="security_code")
+    if normalised.empty:
+        return normalised
+    return _keep_etf_only(normalised, card, dataset="etf_daily", day=trade_date)
+
+
 #: Dataset name -> fetcher. Adding a dataset is one function plus one entry here.
 _FETCHERS: dict[str, Callable[..., pd.DataFrame]] = {
     "dragon_tiger": fetch_dragon_tiger,
@@ -468,6 +671,9 @@ _FETCHERS: dict[str, Callable[..., pd.DataFrame]] = {
     "moneyflow": fetch_moneyflow,
     "adj_factor": fetch_adj_factor,
     "daily_kline": fetch_daily_kline,
+    "security_master": fetch_security_master,
+    "fund_adj": fetch_fund_adj,
+    "etf_daily": fetch_etf_daily,
 }
 
 

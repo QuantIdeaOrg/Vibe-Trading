@@ -131,23 +131,26 @@ def validate(
         return violations
 
     # --- Rule 1: partition consistency (single-date writes only) ---
-    # DuckDB derives trade_date from the directory name when reading with
-    # hive_partitioning, so a frame carrying a second date would be silently
-    # relabelled — every row of that day would come back with the wrong date.
+    # DuckDB derives the partition column from the directory name when reading
+    # with hive_partitioning, so a frame carrying a second value would be
+    # silently relabelled — every row would come back with the wrong date.
+    # The column to check comes from the card: most datasets partition on
+    # trade_date, but snapshot datasets use snapshot_date.
     if trade_date is not None:
-        if "trade_date" in frame.columns:
-            distinct = {str(value)[:10] for value in frame["trade_date"].dropna().unique()}
+        key = card.partition_key
+        if key in frame.columns:
+            distinct = {str(value)[:10] for value in frame[key].dropna().unique()}
             if distinct != {trade_date}:
                 violations.append(
                     Violation(
                         "partition_mismatch",
-                        f"分区 {trade_date} 但数据包含日期 {sorted(distinct)}",
+                        f"分区 {trade_date} 但数据包含 {key} {sorted(distinct)}",
                         True,
                     )
                 )
         else:
             violations.append(
-                Violation("partition_mismatch", "缺少 trade_date 列", True)
+                Violation("partition_mismatch", f"缺少 {key} 列", True)
             )
 
     # --- Rule 2: primary key uniqueness ---

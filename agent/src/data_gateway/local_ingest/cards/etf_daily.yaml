@@ -1,0 +1,119 @@
+name: etf_daily
+title: ETF 日线行情
+card_version: 1
+
+grain: >-
+  一行 = 一只 ETF 在一个交易日的 OHLCV（原始价，未复权）。
+  与 `daily_kline` 字段完全一致，但来自另一个上游接口（`fund_daily` 而非
+  `daily`），两者标的重叠为 **0**——股票接口不返回任何 ETF。
+
+primary_key:
+  - security_code
+  - trade_date
+
+requires:
+  - fund_adj      # 02 §2.2 铁律 2：有价必须有因子
+
+time:
+  field: trade_date
+  type: DATE
+  format: YYYY-MM-DD
+  timezone: Asia/Shanghai
+
+caliber:
+  adjustment: raw
+  volume_unit: 手
+  amount_unit: 千元
+
+source_strategy:
+  history: "tushare:fund_daily"
+
+columns:
+  - name: security_code
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: ETF 代码（510880.SH），取自 tushare ts_code
+
+  - name: trade_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: false
+    semantics: 交易日
+
+  - name: open
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 开盘价（原始价，未复权）
+
+  - name: high
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 最高价（原始价，未复权）
+
+  - name: low
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 最低价（原始价，未复权）
+
+  - name: close
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 收盘价（原始价，未复权）
+
+  - name: pre_close
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: >-
+      除权调整后的昨收，语义与 `daily_kline.pre_close` 相同（02 §2.2.1）。
+      ETF 分红除息日同样会出现跳空，校验公式一致。
+
+  - name: change
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 涨跌额 = close - pre_close，反映真实涨跌
+
+  - name: pct_chg
+    dtype: DOUBLE
+    unit: '%'
+    nullable: true
+    semantics: 涨跌幅（%），基于调整后的 pre_close
+
+  - name: vol
+    dtype: DOUBLE
+    unit: 手
+    nullable: true
+    semantics: 成交量（手）
+
+  - name: amount
+    dtype: DOUBLE
+    unit: 千元
+    nullable: true
+    semantics: >-
+      成交额（千元）。实测校验：510010.SH 504.921 千元 × 1000 ÷ (2902 手 × 100)
+      = 1.7399 元，与当日 close 1.749 相差 0.5%（VWAP vs 收盘价）。
+
+  - name: source
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 数据来源（当前仅 tushare）
+
+pit:
+  available: same_day_close
+  lag_days: 1
+
+freshness:
+  cadence: daily
+  warn_after_days: 3
+
+# 实测 2026-11-27：上游 fund_daily 返回 2,220 只，其中约 1,875 只是 ETF
+# （其余是 LOF / 封闭式基金，按 security_master.is_etf 过滤掉）。
+# 区间放宽以容纳 ETF 数量增长与停牌波动。
+row_bounds: [500, 5000]
