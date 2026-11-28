@@ -94,6 +94,48 @@ def register_research_artifact_routes(app: FastAPI) -> None:
         finally:
             store.close()
 
+    @app.get("/api/research-artifacts/link-candidates", dependencies=[Depends(require_auth)])
+    def research_artifact_link_candidates(limit: int = Query(default=50, ge=1, le=200)):
+        """List hypotheses and goals that an artifact can be linked to.
+
+        Both links are optional, so a failure in either lookup degrades to an
+        empty list rather than failing the whole request.
+
+        Args:
+            limit: Maximum rows per source (1..200).
+
+        Returns:
+            ``{"hypotheses": [...], "goals": [...]}`` with ``id``/``label``/
+            ``detail`` rows for each link type.
+        """
+        hypotheses: list[dict[str, str]] = []
+        try:
+            from src.hypotheses.registry import HypothesisRegistry
+
+            hypotheses = [
+                {"id": hyp.hypothesis_id, "label": hyp.title, "detail": hyp.status}
+                for hyp in HypothesisRegistry().list()[:limit]
+            ]
+        except Exception:  # noqa: BLE001 - suggestions are best-effort
+            hypotheses = []
+
+        goals: list[dict[str, str]] = []
+        try:
+            from src.goal.store import GoalStore
+
+            goals = [
+                {
+                    "id": goal.goal_id,
+                    "label": goal.objective[:120],
+                    "detail": getattr(goal.status, "value", goal.status),
+                }
+                for goal in GoalStore().list_goals(limit)
+            ]
+        except Exception:  # noqa: BLE001 - suggestions are best-effort
+            goals = []
+
+        return {"hypotheses": hypotheses, "goals": goals}
+
     @app.get("/api/research-artifacts/{artifact_id}/export", dependencies=[Depends(require_auth)])
     def export_research_artifact(
         artifact_id: str,

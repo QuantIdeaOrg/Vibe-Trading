@@ -478,6 +478,22 @@ class GoalStore:
         return self._goal_from_row(row) if row else None
 
     @_synchronized
+    def list_goals(self, limit: int = 50) -> list[GoalRecord]:
+        """Return recent goals, newest first.
+
+        Args:
+            limit: Maximum rows to return (clamped to 1..200).
+
+        Returns:
+            Goal records ordered by creation time descending.
+        """
+        rows = self._conn.execute(
+            "SELECT * FROM goals ORDER BY created_at DESC LIMIT ?",
+            (max(1, min(int(limit), 200)),),
+        ).fetchall()
+        return [self._goal_from_row(row) for row in rows]
+
+    @_synchronized
     def list_criteria(self, goal_id: str) -> list[GoalCriterion]:
         """Return criteria for a goal."""
         rows = self._conn.execute(

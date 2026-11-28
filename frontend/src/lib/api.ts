@@ -559,6 +559,16 @@ export interface ResearchArtifactSaveResult {
   created: boolean;
 }
 
+export interface ArtifactLinkCandidate {
+  id: string;
+  label: string;
+  detail?: string;
+}
+export interface ArtifactLinkCandidates {
+  hypotheses: ArtifactLinkCandidate[];
+  goals: ArtifactLinkCandidate[];
+}
+
 export interface SaveResearchArtifactRequest {
   artifact_id?: string;
   subject?: string;
@@ -710,6 +720,8 @@ export const api = {
   },
   saveResearchArtifact: (body: SaveResearchArtifactRequest) =>
     request<ResearchArtifactSaveResult>("/api/research-artifacts", { method: "POST", body: JSON.stringify(body) }),
+  getArtifactLinkCandidates: () =>
+    request<ArtifactLinkCandidates>("/api/research-artifacts/link-candidates"),
   getCorrelationAnalysis: (codes: string, days: number, method: "pearson" | "spearman", includeRegime: boolean, signal?: AbortSignal) =>
     request<CorrelationAnalysisResponse>(`/correlation/analysis?${new URLSearchParams({ codes, days: String(days), method, include_regime: String(includeRegime) })}`, { signal }),
   getCorrelation: (codes: string, days: number, method: "pearson" | "spearman") =>

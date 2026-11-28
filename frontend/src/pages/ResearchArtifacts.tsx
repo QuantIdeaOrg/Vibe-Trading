@@ -3,11 +3,14 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle, Download, FilePlus2, Loader2, RefreshCw, Search } from "lucide-react";
 import {
   api,
+  type ArtifactLinkCandidate,
   type ResearchArtifactRevision,
   type ResearchArtifactComparison,
   type ResearchArtifactExport,
   type ResearchArtifactSaveResult,
+  type RunListItem,
   type SaveResearchArtifactRequest,
+  type SessionItem,
 } from "@/lib/api";
 
 interface ArtifactForm {
@@ -82,6 +85,15 @@ export function ResearchArtifacts() {
   const [artifacts, setArtifacts] = useState<ResearchArtifactRevision[]>([]);
   const [detail, setDetail] = useState<{ artifact: ResearchArtifactRevision; revisions: ResearchArtifactRevision[] } | null>(null);
   const [form, setForm] = useState<ArtifactForm>(blankForm);
+  const formRef = useRef<HTMLFormElement>(null);
+  const subjectRef = useRef<HTMLInputElement>(null);
+  const [linkCandidates, setLinkCandidates] = useState<{
+    sessions: SessionItem[];
+    runs: RunListItem[];
+    hypotheses: ArtifactLinkCandidate[];
+    goals: ArtifactLinkCandidate[];
+  } | null>(null);
+  const linkCandidatesLoading = useRef(false);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -149,6 +161,41 @@ export function ResearchArtifacts() {
     } finally {
       if (comparisonRequest.current === requestId) setComparing(false);
     }
+  }
+
+  async function ensureLinkCandidates() {
+    if (linkCandidates || linkCandidatesLoading.current) return;
+    linkCandidatesLoading.current = true;
+    try {
+      const [sessions, runs, links] = await Promise.all([
+        api.listSessions(),
+        api.listRuns(50),
+        api.getArtifactLinkCandidates().catch(() => ({ hypotheses: [], goals: [] })),
+      ]);
+      setLinkCandidates({
+        sessions,
+        runs,
+        hypotheses: links.hypotheses ?? [],
+        goals: links.goals ?? [],
+      });
+    } catch {
+      // Suggestions are a convenience: a failed lookup must not block manual entry.
+      setLinkCandidates({ sessions: [], runs: [], hypotheses: [], goals: [] });
+    } finally {
+      linkCandidatesLoading.current = false;
+    }
+  }
+
+  function startNewResearch() {
+    setForm(blankForm());
+    // The form already starts blank, so resetting alone produces no visible
+    // change — and below the xl breakpoint it sits underneath the artifact
+    // list, out of view. Move the viewport to the form and focus the first
+    // field so the button has an observable effect.
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      subjectRef.current?.focus({ preventScroll: true });
+    });
   }
 
   function update<Key extends keyof ArtifactForm>(key: Key, value: ArtifactForm[Key]) {
@@ -231,7 +278,7 @@ export function ResearchArtifacts() {
             <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{t("researchArtifacts.subtitle")}</p>
           </div>
           <div className="flex gap-2">
-            <button type="button" className="rounded-md border px-3 py-2 text-sm" onClick={() => setForm(blankForm())}>
+            <button type="button" className="rounded-md border px-3 py-2 text-sm" onClick={startNewResearch}>
               <FilePlus2 className="me-2 inline h-4 w-4" />{t("researchArtifacts.newResearch")}
             </button>
             <button type="button" className="rounded-md border px-3 py-2 text-sm" disabled={loading} onClick={() => void loadArtifacts(query.trim())}>
@@ -384,10 +431,10 @@ export function ResearchArtifacts() {
             )}
           </div>
 
-          <form className="space-y-3 rounded-lg border p-4" onSubmit={(event) => void save(event)}>
+          <form ref={formRef} className="space-y-3 rounded-lg border p-4" onSubmit={(event) => void save(event)}>
             <h2 className="font-medium">{t(form.artifact_id ? "researchArtifacts.formTitleRevision" : "researchArtifacts.formTitleNew")}</h2>
             <label className="block text-sm">{t("researchArtifacts.subject")}
-              <input required className="mt-1 w-full rounded-md border bg-background px-3 py-2" disabled={Boolean(form.artifact_id)} value={form.subject} onChange={(event) => update("subject", event.target.value)} />
+              <input ref={subjectRef} required className="mt-1 w-full rounded-md border bg-background px-3 py-2" disabled={Boolean(form.artifact_id)} value={form.subject} onChange={(event) => update("subject", event.target.value)} />
             </label>
             <label className="block text-sm">{t("researchArtifacts.universe")}
               <input className="mt-1 w-full rounded-md border bg-background px-3 py-2" disabled={Boolean(form.artifact_id)} value={form.universe} onChange={(event) => update("universe", event.target.value)} />
@@ -413,9 +460,46 @@ export function ResearchArtifacts() {
               <summary className="cursor-pointer">{t("researchArtifacts.optionalLinks")}</summary>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {(["hypothesis_id", "goal_id", "session_id", "run_id"] as const).map((key) => (
-                  <input key={key} aria-label={t(`researchArtifacts.${key}`)} placeholder={t(`researchArtifacts.${key}`)} className="rounded-md border bg-background px-3 py-2" value={form[key]} onChange={(event) => update(key, event.target.value)} />
+                  <input
+                    key={key}
+                    aria-label={t(`researchArtifacts.${key}`)}
+                    placeholder={t(`researchArtifacts.${key}`)}
+                    className="rounded-md border bg-background px-3 py-2"
+                    list={`artifact-link-${key}`}
+                    value={form[key]}
+                    onChange={(event) => update(key, event.target.value)}
+                    onFocus={() => void ensureLinkCandidates()}
+                  />
                 ))}
               </div>
+              <datalist id="artifact-link-hypothesis_id">
+                {(linkCandidates?.hypotheses ?? []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {[item.label, item.detail].filter(Boolean).join(" · ")}
+                  </option>
+                ))}
+              </datalist>
+              <datalist id="artifact-link-goal_id">
+                {(linkCandidates?.goals ?? []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {[item.label, item.detail].filter(Boolean).join(" · ")}
+                  </option>
+                ))}
+              </datalist>
+              <datalist id="artifact-link-session_id">
+                {(linkCandidates?.sessions ?? []).map((item) => (
+                  <option key={item.session_id} value={item.session_id}>
+                    {item.title || item.session_id}
+                  </option>
+                ))}
+              </datalist>
+              <datalist id="artifact-link-run_id">
+                {(linkCandidates?.runs ?? []).map((item) => (
+                  <option key={item.run_id} value={item.run_id}>
+                    {[item.status, item.prompt?.slice(0, 60)].filter(Boolean).join(" · ")}
+                  </option>
+                ))}
+              </datalist>
             </details>
             <button type="submit" disabled={saving} className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
               {saving ? t("researchArtifacts.saving") : t("researchArtifacts.save")}
