@@ -128,20 +128,34 @@ class LocalDatasetLoader:
 
         settings = load_settings()
 
-        # --- Gate 1: does the warehouse reach the requested end? ---
+        # --- Gate 1: does the warehouse span the whole requested range? ---
+        # Both ends matter. Checking only the tail let a request for
+        # 2024-01-02~2026-11-27 come back with the 242 rows from 2025-11-28
+        # onwards — a silent truncation that produces a plausible backtest over a
+        # third of the intended window. The head check is what makes the loader
+        # safe to put first in the chain.
         try:
-            latest = reader.stats("daily_kline", settings=settings).latest
+            stats = reader.stats("daily_kline", settings=settings)
         except Exception as exc:  # noqa: BLE001 - an unreadable warehouse defers
             logger.warning("local_dataset: cannot read warehouse stats (%s)", exc)
             return {}
 
-        if latest is None:
+        if stats.first is None or stats.latest is None:
             return {}
+
+        if stats.first > start_date:
+            logger.info(
+                "local_dataset: data starts %s, request starts %s — deferring",
+                stats.first,
+                start_date,
+            )
+            return {}
+
         cutoff = (date.fromisoformat(end_date) - timedelta(days=_MAX_STALE_DAYS)).isoformat()
-        if latest < cutoff:
+        if stats.latest < cutoff:
             logger.info(
                 "local_dataset: data ends %s, request needs %s — deferring",
-                latest,
+                stats.latest,
                 end_date,
             )
             return {}
