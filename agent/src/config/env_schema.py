@@ -278,6 +278,21 @@ class DataConfig(_EnvBase):
         default=False, alias="VIBE_BR_SYNC_ENABLED",
         description="Enable the daily br-data sync system job",
     )
+    # Opt-in gate for the protected daily local-dataset ingest job
+    # (``system:local-ingest-daily``), read via
+    # src/data_gateway/local_ingest/scheduling.py. Off by default for the same
+    # reason as VIBE_BR_SYNC_ENABLED: turning the scheduler on must never start
+    # writing datasets unattended. Per-dataset enrollment is a separate table
+    # (local_ingest_auto), so this flag alone writes nothing.
+    vibe_local_ingest_auto: EnvBool = Field(
+        default=False, alias="VIBE_TRADING_LOCAL_INGEST_AUTO",
+        description="Enable the daily local-dataset ingest system job",
+    )
+    # 5-field cron for the FIRST seed of that job only; a later valid edit to
+    # the stored row is trusted (schedule trust boundary).
+    vibe_local_ingest_cron: str = Field(
+        alias="VIBE_TRADING_LOCAL_INGEST_CRON", default="0 19 * * 1-5",
+    )
     vibe_trading_data_cache: EnvBool = Field(alias="VIBE_TRADING_DATA_CACHE", default=False)
     vibe_trading_data_cache_root: str = Field(alias="VIBE_TRADING_DATA_CACHE_ROOT", default="")
     aliyun_iqs_api_key: str = Field(alias="ALIYUN_IQS_API_KEY", default="")

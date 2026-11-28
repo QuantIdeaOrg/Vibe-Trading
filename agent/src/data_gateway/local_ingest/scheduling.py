@@ -34,26 +34,44 @@ def auto_enabled() -> bool:
 
     A dataset still has to be enrolled in the ``local_ingest_auto`` table before
     anything is collected, so this flag alone does not write anything.
+
+    Read through :func:`get_env_config` rather than ``os.environ``: the project
+    loads its dotenv with a custom parser that never injects into
+    ``os.environ``, so an ``os.environ`` lookup silently returns the default no
+    matter what the file says.
     """
-    raw = os.environ.get(_AUTO_ENV, "").strip().lower()
-    return raw not in {"", "0", "false", "no", "off"}
+    try:
+        from src.config.accessor import get_env_config
+
+        return bool(get_env_config().data.vibe_local_ingest_auto)
+    except Exception as exc:  # noqa: BLE001 - a broken config must not crash startup
+        logger.warning("local_ingest: cannot read the enable flag (%s)", exc)
+        return False
 
 
 def daily_cron_from_env() -> str:
     """Return the 5-field cron for the daily job.
 
     Falls back to :data:`DEFAULT_CRON` when unset or malformed, logging once so a
-    mistyped override does not fail silently.
+    mistyped override does not fail silently. Same config-path rationale as
+    :func:`auto_enabled`.
     """
-    raw = os.environ.get(_CRON_ENV, "").strip()
+    try:
+        from src.config.accessor import get_env_config
+
+        raw = (get_env_config().data.vibe_local_ingest_cron or "").strip()
+    except Exception as exc:  # noqa: BLE001 - never raise into job seeding
+        logger.warning("local_ingest: cannot read the cron override (%s)", exc)
+        return DEFAULT_CRON
+
     if not raw:
         return DEFAULT_CRON
 
     fields = raw.split()
     if len(fields) != 5:
         logger.warning(
-            "local_ingest: %s=%r is not a 5-field cron; using %r",
-            _CRON_ENV,
+            "local_ingest: VIBE_TRADING_LOCAL_INGEST_CRON=%r is not a 5-field "
+            "cron; using %r",
             raw,
             DEFAULT_CRON,
         )
