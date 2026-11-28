@@ -1,0 +1,106 @@
+name: lockup_expiry
+title: 限售解禁
+card_version: 1
+
+grain: >-
+  一行 = 一只证券在一个解禁日的一批限售股上市流通。
+  这是**事件表**，不是日频面板：按 `free_date`（解禁日）分区，
+  一个分区里只含当天解禁的若干只证券。同一证券在一年内可能多次解禁。
+
+primary_key:
+  - stock_code
+  - free_date
+  - free_shares_type
+
+time:
+  field: free_date
+  type: DATE
+  format: YYYY-MM-DD
+  timezone: Asia/Shanghai
+
+partition:
+  key: free_date
+  mode: range          # 一次请求覆盖整个窗口，再按 free_date 拆分到分区
+
+caliber:
+  adjustment: not_applicable
+  volume_unit: 股
+  amount_unit: 元
+
+source_strategy:
+  history: "eastmoney:datacenter-RPT_LIFT_STAGE"
+
+columns:
+  - name: stock_code
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 证券代码（000001.SZ），取自上游 SECUCODE，自带市场后缀
+
+  - name: free_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: false
+    semantics: >-
+      解禁日。**注意这不是交易日**——它是限售股上市流通的日期，
+      也是本数据集的分区键，所以目录名是 `free_date=` 而非 `trade_date=`。
+
+  - name: name
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 证券简称（便于人工核对，不参与计算）
+
+  - name: free_shares_type
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: >-
+      解禁股份类型，上游为中文枚举，共 16 种。抛压性质差异极大：
+      「定向增发机构配售股份」是财务投资者，减持意愿强；
+      「股权激励限售股份」是管理层，通常分批小量；
+      「首发原股东限售股份」是原始股东，解禁后压力最大。
+      多类型共存时上游用逗号拼接，如「首发原股东限售股份,首发战略配售股份」。
+
+  - name: batch_holder_num
+    dtype: BIGINT
+    unit: not_applicable
+    nullable: true
+    semantics: 本次解禁涉及的股东数量。同样规模下股东越多，抛压越分散
+
+  - name: listing_state
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 上游上市状态码原值（实测 '0' 占绝对多数，'2' 极少数），未做语义映射
+
+  - name: market_type
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: >-
+      上游板块代码原值：sh=沪主板、szzb=深主板、cyb=创业板、kcb=科创板，
+      另有少量为空。用它分组比按代码前缀猜更可靠。
+
+  - name: source
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 数据来源（当前仅 eastmoney）
+
+pit:
+  available: pre_announced
+  lag_days: 0
+
+freshness:
+  cadence: daily
+  warn_after_days: 7
+
+# 单个分区 = 一天的解禁事件数。实测 2026 全年 1625 条 / 约 240 个解禁日 ≈ 7 条/天，
+# 区间放宽以容纳季末、年末的集中解禁。
+row_bounds: [1, 500]
+
+# ⚠ 刻意未纳入的字段：FREE_SHARES / LIFT_MARKET_CAP / FREE_RATIO
+#   实测三者互相矛盾（000561.SZ：解禁股数反推的总股本与 CURRENT+NON_FREE 差 17 倍，
+#   CAP/SHARES 算出的每股价格 2.04 元也偏离实际股价）。在查证官方口径前不放进来，
+#   避免卡片声称一个错误的单位。

@@ -22,6 +22,7 @@ from uuid import uuid4
 import duckdb
 import pandas as pd
 
+from . import cards as cards_module
 from .cards import ColumnSpec
 from .settings import LocalIngestSettings, load_settings
 
@@ -64,14 +65,21 @@ def datasets(root: Path) -> list[str]:
     return sorted(names)
 
 
-def partitions(root: Path, dataset: str) -> list[str]:
-    """List the ``trade_date`` values present for one dataset, ascending."""
+def partitions(root: Path, dataset: str, partition: str = "trade_date") -> list[str]:
+    """List the partition values present for one dataset, ascending.
+
+    Args:
+        root: Warehouse root.
+        dataset: Dataset name.
+        partition: Partition column; ``trade_date`` unless the card says otherwise.
+    """
     base = root / dataset
     if not base.is_dir():
         return []
+    prefix = f"{partition}="
     dates: list[str] = []
     for entry in base.iterdir():
-        if not entry.is_dir() or not entry.name.startswith("trade_date="):
+        if not entry.is_dir() or not entry.name.startswith(prefix):
             continue
         value = entry.name.split("=", 1)[1]
         if value:
@@ -79,9 +87,26 @@ def partitions(root: Path, dataset: str) -> list[str]:
     return sorted(dates)
 
 
-def glob_for(root: Path, dataset: str) -> str:
+def partition_key(
+    dataset: str,
+    *,
+    settings: LocalIngestSettings | None = None,
+) -> str:
+    """Resolve the directory partition column from the dataset's card.
+
+    Most datasets partition on ``trade_date``. Event tables (share lockups) use
+    their own date column instead, because their rows are not a daily
+    cross-section. Falls back to ``trade_date`` when no card exists, which matches
+    every dataset written before partitioning became configurable.
+    """
+    resolved = settings or load_settings()
+    card = cards_module.load(dataset, settings=resolved)
+    return card.partition_key if card is not None else "trade_date"
+
+
+def glob_for(root: Path, dataset: str, partition: str = "trade_date") -> str:
     """Build a forward-slash glob so DuckDB parses it correctly on Windows."""
-    return f"{(root / dataset).as_posix()}/trade_date=*/*.parquet"
+    return f"{(root / dataset).as_posix()}/{partition}=*/*.parquet"
 
 
 def _dir_bytes(path: Path) -> int:
@@ -122,7 +147,8 @@ def stats(
     if not refresh and cached is not None and (now - cached[0]) < _STATS_TTL_SECONDS:
         return cached[1]
 
-    dates = partitions(resolved.dataset_root, dataset)
+    key = partition_key(dataset, settings=resolved)
+    dates = partitions(resolved.dataset_root, dataset, key)
     rows: int | None = None
     if dates:
         try:
@@ -130,7 +156,7 @@ def stats(
                 rows = int(
                     con.execute(
                         "SELECT COUNT(*) FROM read_parquet(?, hive_partitioning=true)",
-                        [glob_for(resolved.dataset_root, dataset)],
+                        [glob_for(resolved.dataset_root, dataset, key)],
                     ).fetchone()[0]
                 )
         except Exception as exc:  # noqa: BLE001 - stats are advisory, never fatal
@@ -184,24 +210,25 @@ def read(
         ValueError: When *columns* names a column the dataset does not declare.
     """
     resolved = settings or load_settings()
-    if not partitions(resolved.dataset_root, dataset):
+    key = partition_key(dataset, settings=resolved)
+    if not partitions(resolved.dataset_root, dataset, key):
         return pd.DataFrame()
 
     projection = "*" if not columns else ", ".join(f'"{name}"' for name in columns)
     clauses: list[str] = []
-    params: list[object] = [glob_for(resolved.dataset_root, dataset)]
+    params: list[object] = [glob_for(resolved.dataset_root, dataset, key)]
 
     if start:
-        clauses.append("trade_date >= ?")
+        clauses.append(f"{key} >= ?")
         params.append(start)
     if end:
-        clauses.append("trade_date <= ?")
+        clauses.append(f"{key} <= ?")
         params.append(end)
 
     sql = f"SELECT {projection} FROM read_parquet(?, hive_partitioning=true)"
     if clauses:
         sql += " WHERE " + " AND ".join(clauses)
-    sql += " ORDER BY trade_date"
+    sql += f" ORDER BY {key}"
     if limit:
         sql += f" LIMIT {int(limit)}"
 
@@ -277,13 +304,14 @@ def schema_from_disk(
         card), suitable for :func:`cards.diff_against_schema`.
     """
     resolved = settings or load_settings()
-    if not partitions(resolved.dataset_root, dataset):
+    key = partition_key(dataset, settings=resolved)
+    if not partitions(resolved.dataset_root, dataset, key):
         return []
 
     with _connect() as con:
         rows = con.execute(
             "DESCRIBE SELECT * FROM read_parquet(?, hive_partitioning=true) LIMIT 0",
-            [glob_for(resolved.dataset_root, dataset)],
+            [glob_for(resolved.dataset_root, dataset, key)],
         ).fetchall()
 
     return [
@@ -352,20 +380,21 @@ def sample(
         ValueError: When *trade_date* names a partition that does not exist.
     """
     resolved = settings or load_settings()
-    dates = partitions(resolved.dataset_root, dataset)
+    key = partition_key(dataset, settings=resolved)
+    dates = partitions(resolved.dataset_root, dataset, key)
     if not dates:
         return [], [], None
 
     target = trade_date or dates[-1]
     if target not in dates:
-        raise ValueError(f"{dataset}: no partition for trade_date={target}")
+        raise ValueError(f"{dataset}: no partition for {key}={target}")
 
     # Scope the read to this one partition. Reading the whole dataset glob makes
     # DuckDB unify schemas across partitions and report the merged dtype instead
-    # of what this day actually stores — which hides exactly the drift the
+    # of what this partition actually stores — which hides exactly the drift the
     # preview exists to surface.
     day_glob = (
-        f"{(resolved.dataset_root / dataset / f'trade_date={target}').as_posix()}/*.parquet"
+        f"{(resolved.dataset_root / dataset / f'{key}={target}').as_posix()}/*.parquet"
     )
     with _connect() as con:
         frame = con.execute(

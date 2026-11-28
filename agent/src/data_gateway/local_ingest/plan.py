@@ -35,6 +35,7 @@ class Plan:
     existing: set[str]
     estimated_rows: int | None
     blockers: list[dict[str, str]] = field(default_factory=list)
+    range_mode: bool = False
 
     @property
     def writable(self) -> bool:
@@ -153,25 +154,38 @@ def build_plan(
     if root_error:
         blockers.append({"code": BlockerCode.ROOT_MISSING.value, "detail": root_error})
 
-    dates = trading_dates(start_date, end_date)
-    if len(dates) > resolved.max_dates:
-        blockers.append(
-            {
-                "code": BlockerCode.TOO_MANY_DATES.value,
-                "detail": f"{len(dates)} 个交易日超过上限 {resolved.max_dates}，请缩小范围",
-            }
-        )
+    range_mode = bool(card.range_mode) if card is not None else False
+    partition = card.partition_key if card is not None else "trade_date"
 
-    existing: set[str] = set()
-    if dates and not force:
-        existing = set(reader.partitions(resolved.dataset_root, dataset))
+    if range_mode:
+        # Event tables are fetched as one window. Per-date chunking would spend
+        # almost every request on a day that cannot have an event, and the
+        # resulting partitions are keyed by the event date, not the request date.
+        dates = [f"{start_date}~{end_date}"]
+        existing: set[str] = set()
+        estimated: int | None = None
+    else:
+        dates = trading_dates(start_date, end_date)
+        if len(dates) > resolved.max_dates:
+            blockers.append(
+                {
+                    "code": BlockerCode.TOO_MANY_DATES.value,
+                    "detail": f"{len(dates)} 个交易日超过上限 {resolved.max_dates}，请缩小范围",
+                }
+            )
 
-    estimated: int | None = None
-    if existing:
-        stats = reader.stats(dataset, settings=resolved)
-        if stats.rows and stats.partitions:
-            per_day = stats.rows / stats.partitions
-            estimated = int(per_day * len([value for value in dates if value not in existing]))
+        existing = set()
+        if dates and not force:
+            existing = set(reader.partitions(resolved.dataset_root, dataset, partition))
+
+        estimated = None
+        if existing:
+            stats = reader.stats(dataset, settings=resolved)
+            if stats.rows and stats.partitions:
+                per_day = stats.rows / stats.partitions
+                estimated = int(
+                    per_day * len([value for value in dates if value not in existing])
+                )
 
     return Plan(
         dataset=dataset,
@@ -181,6 +195,7 @@ def build_plan(
         existing=existing,
         estimated_rows=estimated,
         blockers=blockers,
+        range_mode=range_mode,
     )
 
 
@@ -211,7 +226,32 @@ def find_gaps(
         megabyte response; ``missing_count`` is always the true total.
     """
     resolved = settings or load_settings()
-    have = set(reader.partitions(resolved.dataset_root, dataset))
+    card = cards_module.load(dataset, settings=resolved)
+
+    if card is not None and card.range_mode:
+        # Event tables have no daily cross-section, so "a trading day without a
+        # partition" is not a gap — it just means nothing happened that day.
+        existing = reader.partitions(resolved.dataset_root, dataset, card.partition_key)
+        return {
+            "dataset": dataset,
+            "start_date": start_date or (date.today() - timedelta(days=90)).isoformat(),
+            "end_date": end_date or date.today().isoformat(),
+            "expected": 0,
+            "present": len(existing),
+            "coverage": 1.0,
+            "missing_count": 0,
+            "missing_dates": [],
+            "oldest_missing": None,
+            "newest_missing": None,
+            "not_applicable": True,
+            "reason": (
+                f"event table: partitions are keyed by {card.partition_key}, "
+                "so missing trading days are not a defect"
+            ),
+        }
+
+    partition = card.partition_key if card is not None else "trade_date"
+    have = set(reader.partitions(resolved.dataset_root, dataset, partition))
     today = date.today().isoformat()
 
     end = end_date or today

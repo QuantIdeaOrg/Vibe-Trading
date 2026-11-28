@@ -29,9 +29,21 @@ _MAX_ATTEMPTS = 3
 _BACKOFF_SECONDS = (5, 20)
 
 
-def partition_path(settings: LocalIngestSettings, dataset: str, trade_date: str) -> Path:
-    """Where one date's data belongs."""
-    return settings.dataset_root / dataset / f"trade_date={trade_date}" / "part-0000.parquet"
+def partition_path(
+    settings: LocalIngestSettings,
+    dataset: str,
+    value: str,
+    partition: str = "trade_date",
+) -> Path:
+    """Where one partition's data belongs.
+
+    Args:
+        settings: Resolved settings.
+        dataset: Dataset name.
+        value: Partition value (a date, normally).
+        partition: Partition column; comes from the card for event tables.
+    """
+    return settings.dataset_root / dataset / f"{partition}={value}" / "part-0000.parquet"
 
 
 def _align_to_card(frame: pd.DataFrame, card: cards_module.DatasetCard) -> pd.DataFrame:
@@ -62,6 +74,63 @@ def _align_to_card(frame: pd.DataFrame, card: cards_module.DatasetCard) -> pd.Da
         elif target == "VARCHAR":
             aligned[column.name] = aligned[column.name].astype("string")
     return aligned
+
+
+def _run_range_chunk(
+    chunk: str,
+    plan: Plan,
+    *,
+    card: cards_module.DatasetCard,
+    settings: LocalIngestSettings,
+) -> tuple[int, str | None]:
+    """Fetch one window and split it into per-event-date partitions.
+
+    Event tables arrive as one block covering many dates, so the write side has to
+    do the partitioning that the per-date path gets from the chunk itself.
+
+    Args:
+        chunk: Window in ``start~end`` form.
+        plan: The job's plan (for the dataset name).
+        card: Dataset contract, supplying the partition key.
+        settings: Resolved settings.
+
+    Returns:
+        ``(rows_written, error)``. Partitions already written are kept when a later
+        one fails, so a retry does not redo the whole window.
+    """
+    start, _, end = chunk.partition("~")
+    if not start or not end:
+        return 0, f"malformed window {chunk!r}"
+
+    try:
+        frame = fetchers.fetch_range(plan.dataset, start, end, card=card)
+    except Exception as exc:  # noqa: BLE001 - classified immediately
+        return 0, f"{classify(exc).value}: {exc}"
+
+    if frame is None or frame.empty:
+        return 0, None
+
+    frame = _align_to_card(frame, card)
+
+    # Rule 1 cannot apply: there is no single target partition yet. The split
+    # below is what guarantees each partition holds exactly one date.
+    violations = contract.validate(frame, card=card, trade_date=None)
+    if contract.has_fatal(violations):
+        fatal = [item for item in violations if item.fatal]
+        return 0, "; ".join(f"{item.rule}: {item.detail}" for item in fatal)
+
+    key = card.partition_key
+    if key not in frame.columns:
+        return 0, f"card partition key {key!r} missing from fetched frame"
+
+    written = 0
+    for value, group in frame.groupby(key, dropna=True):
+        target = partition_path(settings, plan.dataset, str(value)[:10], key)
+        try:
+            written += reader.write_partition(group, target)
+        except Exception as exc:  # noqa: BLE001 - keep what already landed
+            return written, f"write {value}: {exc}"
+    return written, None
 
 
 def _fetch_with_retry(
@@ -130,51 +199,74 @@ def execute(
 
     store.mark_job(job_id, state="running", started_at=_now())
 
-    for trade_date in plan.pending:
-        # Cancellation is cooperative: checked between dates so an in-flight
+    for chunk in plan.pending:
+        # Cancellation is cooperative: checked between chunks so an in-flight
         # fetch finishes and no partition is ever left half-written.
         current = store.get_job(job_id)
         if current is None or current.state == "cancelled":
-            logger.info("local_ingest: job %s cancelled before %s", job_id, trade_date)
+            logger.info("local_ingest: job %s cancelled before %s", job_id, chunk)
             break
 
         started = time.monotonic()
-        frame, fetch_error = _fetch_with_retry(plan.dataset, trade_date, card=card)
+
+        if plan.range_mode:
+            written, range_error = _run_range_chunk(chunk, plan, card=card, settings=settings)
+            if range_error is not None:
+                state = "failed"
+            elif written == 0:
+                # A window with no events is normal for an event table.
+                state = "skipped"
+            else:
+                state = "done"
+            store.finish_chunk(
+                job_id, chunk, state=state, rows_written=written, error=range_error
+            )
+            logger.info(
+                "local_ingest window dataset=%s %s rows=%d state=%s elapsed=%.1fs",
+                plan.dataset,
+                chunk,
+                written,
+                state,
+                time.monotonic() - started,
+            )
+            continue
+
+        frame, fetch_error = _fetch_with_retry(plan.dataset, chunk, card=card)
 
         if fetch_error is not None:
-            store.finish_chunk(job_id, trade_date, state="failed", error=fetch_error)
+            store.finish_chunk(job_id, chunk, state="failed", error=fetch_error)
             continue
 
         if frame is None or frame.empty:
             # Empty is not a failure: holidays and half-days legitimately have no
             # rows, and counting them as failures would make `partial` meaningless.
-            store.finish_chunk(job_id, trade_date, state="skipped", error="源返回空数据")
+            store.finish_chunk(job_id, chunk, state="skipped", error="源返回空数据")
             continue
 
         frame = _align_to_card(frame, card)
-        violations = contract.validate(frame, card=card, trade_date=trade_date)
+        violations = contract.validate(frame, card=card, trade_date=chunk)
         if contract.has_fatal(violations):
             fatal = [item for item in violations if item.fatal]
             store.finish_chunk(
                 job_id,
-                trade_date,
+                chunk,
                 state="failed",
                 error="; ".join(f"{item.rule}: {item.detail}" for item in fatal),
             )
             continue
 
-        target = partition_path(settings, plan.dataset, trade_date)
+        target = partition_path(settings, plan.dataset, chunk)
         try:
             written = reader.write_partition(frame, target)
         except Exception as exc:  # noqa: BLE001 - recorded, then the next date runs
-            store.finish_chunk(job_id, trade_date, state="failed", error=f"write: {exc}")
+            store.finish_chunk(job_id, chunk, state="failed", error=f"write: {exc}")
             continue
 
-        store.finish_chunk(job_id, trade_date, state="done", rows_written=written)
+        store.finish_chunk(job_id, chunk, state="done", rows_written=written)
         logger.info(
             "local_ingest chunk dataset=%s date=%s rows=%d elapsed=%.1fs",
             plan.dataset,
-            trade_date,
+            chunk,
             written,
             time.monotonic() - started,
         )

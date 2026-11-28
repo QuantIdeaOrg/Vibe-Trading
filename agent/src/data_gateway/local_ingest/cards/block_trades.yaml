@@ -1,0 +1,143 @@
+name: block_trades
+title: 大宗交易
+card_version: 1
+
+grain: >-
+  一行 = 一笔大宗交易成交。同一只证券在同一天可能有多笔（不同价格、不同对手方），
+  也可能存在价格与数量完全相同的重复笔——所以主键里带了同组内序号 `seq`。
+  聚合到 (证券, 日期) 前必须先 sum(deal_amount) 或 count(*)，不能直接取一行。
+
+primary_key:
+  - stock_code
+  - trade_date
+  - deal_price
+  - deal_volume
+  - seq
+
+time:
+  field: trade_date
+  type: DATE
+  format: YYYY-MM-DD
+  timezone: Asia/Shanghai
+
+caliber:
+  adjustment: raw               # DEAL_PRICE / CLOSE_PRICE 均为不复权价
+  volume_unit: 股
+  amount_unit: 元
+
+source_strategy:
+  history: "eastmoney:datacenter-RPT_DATA_BLOCKTRADE"   # 按 TRADE_DATE 返回全市场
+
+columns:
+  - name: stock_code
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 证券代码（000001.SZ），直接取上游 SECUCODE，自带市场后缀
+
+  - name: trade_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: false
+    semantics: 成交日
+
+  - name: name
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 证券简称（便于人工核对，不参与计算）
+
+  - name: security_type
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: >-
+      证券类型，EQA=股票、FDO=基金、BD0=债券。**混在一起存放**，
+      做股票研究时必须先 WHERE security_type = 'EQA'。
+      实测 2026-11 一周：股票 351 笔 / 债券 40 笔 / 基金 34 笔。
+
+  - name: deal_price
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 大宗成交价（不复权）
+
+  - name: close_price
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 当日收盘价（不复权）；与 deal_price 之差即折价幅度
+
+  - name: pre_close
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 昨收价（不复权），折价率的基准
+
+  - name: discount_ratio
+    dtype: DOUBLE
+    unit: '%'
+    nullable: true
+    semantics: >-
+      相对**昨收**的折溢价率，负数为折价。实测校验：
+      (37.39 - 39.89) / 39.89 = -6.267%，与字段值一致。
+      注意不是相对今收——用它算"折价 6.3%"时别拿今日 close 去核对。
+
+  - name: deal_volume
+    dtype: DOUBLE
+    unit: 股
+    nullable: true
+    semantics: 成交股数。实测 deal_price × deal_volume = deal_amount，
+      但**债券例外**（123xxx 可转债的比值为 10），故本列单位仅对 EQA 成立。
+
+  - name: deal_amount
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 成交金额
+
+  - name: turnover_rate
+    dtype: DOUBLE
+    unit: '%'
+    nullable: true
+    semantics: >-
+      成交股数占流通股本比。实测校验：133700 股 / 0.237% ≈ 5641 万流通股，
+      与该标的实际流通盘相符。
+
+  - name: buyer
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 买方营业部名称（如"机构专用"）；判断机构进场的重要字段
+
+  - name: seller
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 卖方营业部名称
+
+  - name: seq
+    dtype: BIGINT
+    unit: not_applicable
+    nullable: false
+    semantics: >-
+      同 (stock_code, trade_date, deal_price, deal_volume) 组内的序号，从 0 开始。
+      上游没有成交笔号，而实测确实存在价格与数量完全相同的重复笔
+      （最坏 7 笔），所以用这个派生列保证主键唯一。仅用于去重，无业务含义。
+
+  - name: source
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 数据来源（当前仅 eastmoney）
+
+pit:
+  available: same_day_close
+  lag_days: 1
+
+freshness:
+  cadence: daily
+  warn_after_days: 3
+
+# 实测 2026-11-20~11-27：5 个交易日共 425 笔（含非股票）。单日 60–120 笔。
+row_bounds: [10, 5000]

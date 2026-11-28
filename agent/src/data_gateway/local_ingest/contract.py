@@ -94,18 +94,21 @@ def validate(
     frame: pd.DataFrame,
     *,
     card: DatasetCard,
-    trade_date: str,
+    trade_date: str | None = None,
 ) -> list[Violation]:
-    """Run every applicable check for one partition.
+    """Run every applicable check.
 
     Args:
         frame: Rows about to be written, already mapped to the card's columns.
         card: The dataset contract.
-        trade_date: The partition this frame is destined for (``YYYY-MM-DD``).
+        trade_date: The single partition this frame is destined for, or ``None``
+            for a range fetch that will be split across partitions afterwards.
+            A range fetch cannot satisfy rule 1 by construction, so it is skipped
+            there and the split is what guarantees each partition holds one date.
 
     Returns:
-        Violations found; empty means the partition is clean. Callers reject the
-        write when any violation is fatal (see :func:`has_fatal`).
+        Violations found; empty means the data is clean. Callers reject the write
+        when any violation is fatal (see :func:`has_fatal`).
     """
     violations: list[Violation] = []
     ohlc = is_ohlc(card)
@@ -118,24 +121,25 @@ def validate(
         # remaining content checks have nothing to inspect.
         return violations
 
-    # --- Rule 1: partition consistency ---
+    # --- Rule 1: partition consistency (single-date writes only) ---
     # DuckDB derives trade_date from the directory name when reading with
     # hive_partitioning, so a frame carrying a second date would be silently
     # relabelled — every row of that day would come back with the wrong date.
-    if "trade_date" in frame.columns:
-        distinct = {str(value)[:10] for value in frame["trade_date"].dropna().unique()}
-        if distinct != {trade_date}:
-            violations.append(
-                Violation(
-                    "partition_mismatch",
-                    f"分区 {trade_date} 但数据包含日期 {sorted(distinct)}",
-                    True,
+    if trade_date is not None:
+        if "trade_date" in frame.columns:
+            distinct = {str(value)[:10] for value in frame["trade_date"].dropna().unique()}
+            if distinct != {trade_date}:
+                violations.append(
+                    Violation(
+                        "partition_mismatch",
+                        f"分区 {trade_date} 但数据包含日期 {sorted(distinct)}",
+                        True,
+                    )
                 )
+        else:
+            violations.append(
+                Violation("partition_mismatch", "缺少 trade_date 列", True)
             )
-    else:
-        violations.append(
-            Violation("partition_mismatch", "缺少 trade_date 列", True)
-        )
 
     # --- Rule 2: primary key uniqueness ---
     key_columns = [name for name in card.primary_key if name in frame.columns]

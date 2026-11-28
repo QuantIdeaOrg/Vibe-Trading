@@ -50,22 +50,70 @@ def _empty(card: DatasetCard) -> pd.DataFrame:
     return pd.DataFrame(columns=card.column_names)
 
 
+def _fetch_datacenter_filter(
+    report: str,
+    filter_expr: str,
+    *,
+    sort_columns: str,
+) -> list[dict[str, Any]]:
+    """Page through one Eastmoney report with an arbitrary filter expression.
+
+    Args:
+        report: ``reportName`` value.
+        filter_expr: Complete filter clause, e.g. ``(TRADE_DATE='2026-11-27')``.
+        sort_columns: Stable multi-column sort so pagination cannot skip rows.
+
+    Returns:
+        Raw rows as returned by the endpoint (possibly empty).
+    """
+    rows: list[dict[str, Any]] = []
+    page = 1
+    while page <= _MAX_PAGES:
+        payload = get_json(
+            _DATACENTER_URL,
+            params={
+                "reportName": report,
+                "columns": "ALL",
+                "filter": filter_expr,
+                "pageSize": _PAGE_SIZE,
+                "pageNumber": page,
+                "sortColumns": sort_columns,
+                "sortTypes": ",".join("1" for _ in sort_columns.split(",")),
+                "source": "WEB",
+                "client": "WEB",
+            },
+        )
+        result = (payload or {}).get("result") or {}
+        data = result.get("data") or []
+        rows.extend(data)
+
+        total = result.get("count")
+        if not data or len(data) < _PAGE_SIZE:
+            break
+        if total is not None and len(rows) >= int(total):
+            break
+        page += 1
+
+    if page > _MAX_PAGES:
+        logger.warning(
+            "local_ingest: %s hit the page cap at %d rows", report, len(rows)
+        )
+    return rows
+
+
 def _fetch_datacenter(
     report: str,
     trade_date: str,
     *,
     sort_columns: str,
 ) -> list[dict[str, Any]]:
-    """Page through one Eastmoney datacenter report for a single trade date.
+    """Page through one report for a single ``trade_date``.
 
-    Args:
-        report: ``reportName`` value.
-        trade_date: ``YYYY-MM-DD`` used in the ``TRADE_DATE`` filter.
-        sort_columns: Stable multi-column sort so pagination cannot skip rows.
-
-    Returns:
-        Raw rows as returned by the endpoint (possibly empty).
+    Thin wrapper over :func:`_fetch_datacenter_filter` for the daily panel reports.
     """
+    return _fetch_datacenter_filter(
+        report, f"(TRADE_DATE='{trade_date}')", sort_columns=sort_columns
+    )
     rows: list[dict[str, Any]] = []
     page = 1
     while page <= _MAX_PAGES:
@@ -132,15 +180,215 @@ def fetch_dragon_tiger(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
     return _map_dragon_tiger(rows, card)
 
 
+# Eastmoney field -> card column for block trades. Only a subset of the 38
+# upstream fields is kept: the rest are derived ratios that can be recomputed.
+_BLOCK_TRADES_FIELDS: dict[str, str] = {
+    "SECUCODE": "stock_code",
+    "TRADE_DATE": "trade_date",
+    "SECURITY_NAME_ABBR": "name",
+    "SECURITY_TYPE": "security_type",
+    "DEAL_PRICE": "deal_price",
+    "CLOSE_PRICE": "close_price",
+    "PRE_CLOSE_PRICE": "pre_close",
+    "DISCOUNT_RATIO": "discount_ratio",
+    "DEAL_VOLUME": "deal_volume",
+    "DEAL_AMT": "deal_amount",
+    "TURNOVER_RATE": "turnover_rate",
+    "BUYER_NAME": "buyer",
+    "SELLER_NAME": "seller",
+}
+
+#: Columns that identify one "trade slot" before ``seq`` disambiguates repeats.
+_BLOCK_TRADES_SEQ_KEYS = ("stock_code", "trade_date", "deal_price", "deal_volume")
+
+
+def _map_block_trades(rows: list[dict[str, Any]], card: DatasetCard) -> pd.DataFrame:
+    """Rename block-trade fields to card columns and derive ``seq``.
+
+    Upstream has no trade id, and identical rows genuinely occur (seven identical
+    fills on 2026-11-23 for 688727.SH). ``seq`` is the only way to keep the card's
+    primary key unique without dropping data.
+    """
+    if not rows:
+        return _empty(card)
+
+    records: list[dict[str, Any]] = []
+    for raw in rows:
+        record = {target: raw.get(source) for source, target in _BLOCK_TRADES_FIELDS.items()}
+        stamp = record.get("trade_date")
+        record["trade_date"] = str(stamp)[:10] if stamp else None
+        record["source"] = "eastmoney"
+        records.append(record)
+
+    frame = pd.DataFrame(records)
+
+    # Sort on every distinguishing field plus buyer/seller, with a stable kind, so
+    # a re-fetch of unchanged upstream data assigns ``seq`` deterministically.
+    sort_cols = [
+        "stock_code", "trade_date", "deal_price", "deal_volume", "buyer", "seller",
+    ]
+    present = [column for column in sort_cols if column in frame.columns]
+    if present:
+        frame = frame.sort_values(present, kind="mergesort", na_position="last")
+
+    seq_keys = [key for key in _BLOCK_TRADES_SEQ_KEYS if key in frame.columns]
+    frame = frame.reset_index(drop=True)
+    frame["seq"] = (
+        frame.groupby(seq_keys, sort=False, dropna=False).cumcount()
+        if seq_keys
+        else 0
+    )
+
+    return frame.reindex(columns=card.column_names)
+
+
+def fetch_block_trades(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
+    """Fetch one day of block trades across every security type."""
+    rows = _fetch_datacenter(
+        "RPT_DATA_BLOCKTRADE",
+        trade_date,
+        sort_columns="SECUCODE,DEAL_PRICE,DEAL_VOLUME",
+    )
+    return _map_block_trades(rows, card)
+
+
+# Eastmoney field -> card column for stock-connect flows.
+_SOUTHBOUND_FIELDS: dict[str, str] = {
+    "MUTUAL_TYPE": "channel",
+    "TRADE_DATE": "trade_date",
+    "NET_DEAL_AMT": "net_buy",
+    "BUY_AMT": "buy_turnover",
+    "SELL_AMT": "sell_turnover",
+    "DEAL_AMT": "turnover",
+    "DEAL_NUM": "deal_count",
+    "INDEX_CLOSE_PRICE": "index_close",
+    "INDEX_CHANGE_RATE": "index_pct",
+    "LEAD_STOCKS_CODE": "lead_code",
+    "LEAD_STOCKS_NAME": "lead_name",
+}
+
+#: Southbound only. The same report also carries 001/003/005 (northbound), whose
+#: NET_DEAL_AMT has been null since mainland disclosure stopped in 2024-08.
+_SOUTHBOUND_CHANNELS = frozenset({"002", "004"})
+
+
+def _map_southbound(rows: list[dict[str, Any]], card: DatasetCard) -> pd.DataFrame:
+    """Keep the two southbound channels and rename fields to card columns."""
+    kept = [row for row in rows if str(row.get("MUTUAL_TYPE")) in _SOUTHBOUND_CHANNELS]
+    if not kept:
+        return _empty(card)
+
+    records: list[dict[str, Any]] = []
+    for raw in kept:
+        record = {target: raw.get(source) for source, target in _SOUTHBOUND_FIELDS.items()}
+        stamp = record.get("trade_date")
+        record["trade_date"] = str(stamp)[:10] if stamp else None
+        record["source"] = "eastmoney"
+        records.append(record)
+
+    frame = pd.DataFrame(records)
+    return frame.reindex(columns=card.column_names)
+
+
+def fetch_southbound(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
+    """Fetch one day of Stock Connect flows, keeping the southbound channels."""
+    rows = _fetch_datacenter(
+        "RPT_MUTUAL_DEAL_HISTORY",
+        trade_date,
+        sort_columns="MUTUAL_TYPE",
+    )
+    return _map_southbound(rows, card)
+
+
+# Eastmoney field -> card column for share lockups. Only fields with an
+# unambiguous meaning are mapped; see the card for what was deliberately left out.
+_LOCKUP_FIELDS: dict[str, str] = {
+    "SECUCODE": "stock_code",
+    "FREE_DATE": "free_date",
+    "SECURITY_NAME_ABBR": "name",
+    "FREE_SHARES_TYPE": "free_shares_type",
+    "BATCH_HOLDER_NUM": "batch_holder_num",
+    "LISTING_STATE": "listing_state",
+    "MARKET_TYPE": "market_type",
+}
+
+
+def _map_lockup_expiry(rows: list[dict[str, Any]], card: DatasetCard) -> pd.DataFrame:
+    """Rename lockup fields to card columns."""
+    if not rows:
+        return _empty(card)
+
+    records: list[dict[str, Any]] = []
+    for raw in rows:
+        record = {target: raw.get(source) for source, target in _LOCKUP_FIELDS.items()}
+        stamp = record.get("free_date")
+        record["free_date"] = str(stamp)[:10] if stamp else None
+        record["source"] = "eastmoney"
+        records.append(record)
+
+    frame = pd.DataFrame(records)
+    return frame.reindex(columns=card.column_names)
+
+
+def fetch_lockup_expiry_range(
+    start_date: str,
+    end_date: str,
+    *,
+    card: DatasetCard,
+) -> pd.DataFrame:
+    """Fetch every lockup event whose free date falls inside the window.
+
+    One request covers the whole range: lockups are sparse events, so per-date
+    paging would spend most of its budget on empty days.
+    """
+    rows = _fetch_datacenter_filter(
+        "RPT_LIFT_STAGE",
+        f"(FREE_DATE>='{start_date}')(FREE_DATE<='{end_date}')",
+        sort_columns="FREE_DATE,SECUCODE,FREE_SHARES_TYPE",
+    )
+    return _map_lockup_expiry(rows, card)
+
+
+#: Datasets fetched one range at a time rather than one cross-section per date.
+_RANGE_FETCHERS: dict[str, Callable[..., pd.DataFrame]] = {
+    "lockup_expiry": fetch_lockup_expiry_range,
+}
+
+
+def supports_range(dataset: str) -> bool:
+    """Whether a range fetcher exists for *dataset*."""
+    return dataset in _RANGE_FETCHERS
+
+
+def fetch_range(
+    dataset: str,
+    start_date: str,
+    end_date: str,
+    *,
+    card: DatasetCard,
+) -> pd.DataFrame:
+    """Fetch a whole window for an event-table dataset.
+
+    Raises:
+        NotImplementedError: When no range fetcher is registered.
+    """
+    fetcher = _RANGE_FETCHERS.get(dataset)
+    if fetcher is None:
+        raise NotImplementedError(f"no range fetcher registered for dataset {dataset!r}")
+    return fetcher(start_date, end_date, card=card)
+
+
 #: Dataset name -> fetcher. Adding a dataset is one function plus one entry here.
 _FETCHERS: dict[str, Callable[..., pd.DataFrame]] = {
     "dragon_tiger": fetch_dragon_tiger,
+    "block_trades": fetch_block_trades,
+    "southbound": fetch_southbound,
 }
 
 
 def supports(dataset: str) -> bool:
-    """Whether a fetcher exists for *dataset*."""
-    return dataset in _FETCHERS
+    """Whether any fetcher (per-date or range) exists for *dataset*."""
+    return dataset in _FETCHERS or dataset in _RANGE_FETCHERS
 
 
 def fetch(dataset: str, trade_date: str, *, card: DatasetCard) -> pd.DataFrame:

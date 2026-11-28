@@ -1,0 +1,115 @@
+name: southbound
+title: 南向资金
+card_version: 1
+
+grain: >-
+  一行 = 一个港股通通道在一个交易日的成交汇总。
+  通道只有两个（002 港股通沪 / 004 港股通深），不是个股维度。
+  上游同一报表还含 001/003/005 三个**北向**通道，但它们的净买入自 2024-08 起
+  停止披露（NET_DEAL_AMT 为 null），故不纳入本数据集。
+
+primary_key:
+  - channel
+  - trade_date
+
+time:
+  field: trade_date
+  type: DATE
+  format: YYYY-MM-DD
+  timezone: Asia/Hong_Kong
+
+caliber:
+  adjustment: not_applicable
+  volume_unit: not_applicable
+  amount_unit: 百万港元
+
+source_strategy:
+  history: "eastmoney:datacenter-RPT_MUTUAL_DEAL_HISTORY"
+
+columns:
+  - name: channel
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: >-
+      通道码，上游 MUTUAL_TYPE 原值。002 = 港股通（沪），004 = 港股通（深）。
+      上游共 6 个值，本数据集只保留这两个南向通道。
+
+  - name: trade_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: false
+    semantics: 交易日
+
+  - name: net_buy
+    dtype: DOUBLE
+    unit: 百万港元
+    nullable: true
+    semantics: >-
+      当日净买入额。实测恒等于 buy_turnover - sell_turnover（差额 0.0000），
+      **不要**再拿它减一次。上游注释与 HKEX 官方每日统计核对到分。
+
+  - name: buy_turnover
+    dtype: DOUBLE
+    unit: 百万港元
+    nullable: true
+    semantics: 买入成交额
+
+  - name: sell_turnover
+    dtype: DOUBLE
+    unit: 百万港元
+    nullable: true
+    semantics: 卖出成交额
+
+  - name: turnover
+    dtype: DOUBLE
+    unit: 百万港元
+    nullable: true
+    semantics: 买入 + 卖出成交总额（港交所口径，非单边）
+
+  - name: deal_count
+    dtype: BIGINT
+    unit: not_applicable
+    nullable: true
+    semantics: 成交笔数
+
+  - name: index_close
+    dtype: DOUBLE
+    unit: 点
+    nullable: true
+    semantics: 对应指数收盘点位
+
+  - name: index_pct
+    dtype: DOUBLE
+    unit: '%'
+    nullable: true
+    semantics: 对应指数当日涨跌幅
+
+  - name: lead_code
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 领涨股代码（含市场后缀，如 600797.SH）
+
+  - name: lead_name
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: true
+    semantics: 领涨股简称
+
+  - name: source
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 数据来源（当前仅 eastmoney）
+
+pit:
+  available: same_day_close
+  lag_days: 1
+
+freshness:
+  cadence: daily
+  warn_after_days: 3
+
+# 每日固定 2 行（2 个通道），区间上限宽松以免节假日合并时误报。
+row_bounds: [2, 8]

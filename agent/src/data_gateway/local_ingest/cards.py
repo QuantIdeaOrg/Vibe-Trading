@@ -63,6 +63,8 @@ class DatasetCard:
     freshness: dict[str, Any] | None = None
     source_strategy: dict[str, str] | None = None
     row_bounds: tuple[int, int] | None = None
+    partition_key: str = "trade_date"
+    range_mode: bool = False
 
     @property
     def column_names(self) -> list[str]:
@@ -94,6 +96,36 @@ def _parse_row_bounds(raw: Any, *, source: str) -> tuple[int, int] | None:
     if low < 0 or high < low:
         raise ValueError(f"{source}: invalid row_bounds {low}..{high}")
     return (low, high)
+
+
+def _parse_partition_key(raw: Any, *, source: str, columns: list[str]) -> str:
+    """Read the directory partition column, defaulting to ``trade_date``.
+
+    The key must be a declared column. DuckDB derives it from the directory name
+    via ``hive_partitioning``, so an undeclared key would produce a dataset whose
+    partitioning column silently does not exist.
+
+    Raises:
+        ValueError: When the key is not declared in ``columns``.
+    """
+    if not isinstance(raw, dict):
+        return "trade_date"
+    key = str(raw.get("key") or "trade_date")
+    if key not in columns:
+        raise ValueError(f"{source}: partition.key {key!r} is not a declared column")
+    return key
+
+
+def _parse_range_mode(raw: Any) -> bool:
+    """Whether the dataset is fetched one range at a time rather than per date.
+
+    Event tables (share lockups, dividends) have no "one cross-section per trading
+    day" shape, so per-date chunking does not apply: one request covers the whole
+    window and the rows are then split across partitions by their own date column.
+    """
+    if not isinstance(raw, dict):
+        return False
+    return str(raw.get("mode") or "per_date").strip().lower() == "range"
 
 
 def _parse_column(raw: Any, *, source: str) -> ColumnSpec:
@@ -158,6 +190,8 @@ def parse_card(path: Path) -> DatasetCard:
             else None
         ),
         row_bounds=_parse_row_bounds(raw.get("row_bounds"), source=path.name),
+        partition_key=_parse_partition_key(raw.get("partition"), source=path.name, columns=names),
+        range_mode=_parse_range_mode(raw.get("partition")),
     )
 
 
