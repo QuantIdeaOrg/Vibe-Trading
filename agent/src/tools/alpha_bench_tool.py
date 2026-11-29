@@ -324,6 +324,75 @@ _SP500_FALLBACK_CODES = [
 ]
 
 
+def _fetch_from_warehouse(
+    codes: list[str], start: str, end: str
+) -> dict[str, pd.DataFrame] | None:
+    """Read adjusted daily bars for ``codes`` from the local warehouse.
+
+    The bench used to fetch every symbol from Tushare — two calls each, so a
+    300-name universe was 600 requests and routinely tripped the 200/minute
+    limit. Measured cost of that: 57 of 301 names silently dropped in one run,
+    which shrinks the cross-section without reporting anything.
+
+    The warehouse holds the same bars (``daily_kline`` plus ``adj_factor``),
+    collected daily, so the network is only needed for what it does not have.
+
+    Returns:
+        ``{code: adjusted frame}`` when the warehouse covers the window, or
+        ``None`` when it does not — the caller then falls back to Tushare. A
+        partial result is never returned: mixing sources inside one panel would
+        put halves of the cross-section on different bases.
+    """
+    from src.data_gateway.local_ingest import reader
+    from src.data_gateway.local_ingest.settings import load_settings
+
+    settings = load_settings()
+    try:
+        bars = reader.read(
+            "daily_kline",
+            start,
+            end,
+            codes=codes,
+            columns=[
+                "stock_code", "trade_date", "open", "high",
+                "low", "close", "vol", "amount",
+            ],
+            settings=settings,
+        )
+        factors = reader.read(
+            "adj_factor",
+            start,
+            end,
+            codes=codes,
+            columns=["stock_code", "trade_date", "adj_factor"],
+            settings=settings,
+        )
+    except Exception as exc:  # noqa: BLE001 - absence is the normal case
+        logger.info("csi300: warehouse unavailable (%s); will use tushare", exc)
+        return None
+
+    if bars is None or bars.empty or factors is None or factors.empty:
+        return None
+
+    merged = bars.merge(factors, on=["stock_code", "trade_date"], how="left")
+    merged = merged.rename(columns={"vol": "volume"})
+
+    fetched: dict[str, pd.DataFrame] = {}
+    for code, group in merged.groupby("stock_code"):
+        frame = group.set_index("trade_date")[
+            ["open", "high", "low", "close", "volume", "amount"]
+        ].apply(pd.to_numeric, errors="coerce")
+        frame = frame.dropna(subset=["open", "high", "low", "close"])
+        if frame.empty:
+            continue
+        factor = group.set_index("trade_date")["adj_factor"].reset_index()
+        adjusted = _apply_qfq(frame, factor)
+        if adjusted is not None and not adjusted.empty:
+            fetched[str(code)] = adjusted
+
+    return fetched or None
+
+
 def _load_csi300_panel(start: str, end: str) -> dict[str, pd.DataFrame]:
     """CSI 300 panel via Tushare. Includes ``amount`` (required by gtja191).
 
@@ -392,36 +461,57 @@ def _load_csi300_panel(start: str, end: str) -> dict[str, pd.DataFrame]:
         constituent_source_date = None
         logger.warning("csi300: using %d-name fallback (degraded run)", len(codes))
 
-    # Fetch raw daily in parallel — we need ``amount`` which the standard
-    # loader drops. Tushare's free tier permits ~200 calls/min so 4 concurrent
-    # workers is comfortably under the rate limit even for a full 300-name list.
-    def _fetch_one(code: str) -> tuple[str, pd.DataFrame | None]:
-        df = _retry(lambda: managed_reader(pro.daily)(ts_code=code, start_date=sd, end_date=ed))
-        if df is None or df.empty:
-            return code, None
-        df = df.sort_values("trade_date").copy()
-        df["trade_date"] = pd.to_datetime(df["trade_date"])
-        df = df.set_index("trade_date")
-        df = df.rename(columns={"vol": "volume"})
-        for col in ("open", "high", "low", "close", "volume", "amount"):
-            if col in df.columns:
-                df[col] = pd.to_numeric(df[col], errors="coerce")
-        keep = [c for c in ("open", "high", "low", "close", "volume", "amount") if c in df.columns]
-        df = df[keep].dropna(subset=["open", "high", "low", "close"])
-        factor = _retry(lambda: managed_reader(pro.adj_factor)(ts_code=code, start_date=sd, end_date=ed))
-        return code, _apply_qfq(df, factor)
+    # Prefer the local warehouse: it holds the same bars and costs no requests.
+    # Falls back to Tushare when the window is not covered (the warehouse starts
+    # in 2024) or when coverage is too thin to form a cross-section. Never mixes
+    # the two — half a cross-section on one basis and half on another would show
+    # up as dispersion, not as an error.
+    fetched: dict[str, pd.DataFrame] = _fetch_from_warehouse(codes, start, end) or {}
+    served_locally = len(fetched)
+    if served_locally >= max(2, int(len(codes) * 0.8)):
+        logger.info(
+            "csi300: served %d/%d names from the local warehouse, no network",
+            served_locally,
+            len(codes),
+        )
+    else:
+        if served_locally:
+            logger.warning(
+                "csi300: warehouse covered only %d/%d names; refetching all via tushare",
+                served_locally,
+                len(codes),
+            )
+        # Fetch raw daily in parallel — we need ``amount`` which the standard
+        # loader drops. Tushare's free tier permits ~200 calls/min so 4
+        # concurrent workers is comfortably under the rate limit even for a
+        # full 300-name list.
+        def _fetch_one(code: str) -> tuple[str, pd.DataFrame | None]:
+            df = _retry(lambda: managed_reader(pro.daily)(ts_code=code, start_date=sd, end_date=ed))
+            if df is None or df.empty:
+                return code, None
+            df = df.sort_values("trade_date").copy()
+            df["trade_date"] = pd.to_datetime(df["trade_date"])
+            df = df.set_index("trade_date")
+            df = df.rename(columns={"vol": "volume"})
+            for col in ("open", "high", "low", "close", "volume", "amount"):
+                if col in df.columns:
+                    df[col] = pd.to_numeric(df[col], errors="coerce")
+            keep = [c for c in ("open", "high", "low", "close", "volume", "amount") if c in df.columns]
+            df = df[keep].dropna(subset=["open", "high", "low", "close"])
+            factor = _retry(lambda: managed_reader(pro.adj_factor)(ts_code=code, start_date=sd, end_date=ed))
+            return code, _apply_qfq(df, factor)
 
-    fetched: dict[str, pd.DataFrame] = {}
-    with ThreadPoolExecutor(max_workers=_CSI300_FETCH_WORKERS) as pool:
-        futures = [pool.submit(_fetch_one, code) for code in codes]
-        for fut in as_completed(futures):
-            try:
-                code, frame = fut.result()
-            except Exception as exc:  # noqa: BLE001 — _retry already logged
-                logger.warning("csi300 fetch worker raised: %s", exc)
-                continue
-            if frame is not None and not frame.empty:
-                fetched[code] = frame
+        fetched = {}
+        with ThreadPoolExecutor(max_workers=_CSI300_FETCH_WORKERS) as pool:
+            futures = [pool.submit(_fetch_one, code) for code in codes]
+            for fut in as_completed(futures):
+                try:
+                    code, frame = fut.result()
+                except Exception as exc:  # noqa: BLE001 — _retry already logged
+                    logger.warning("csi300 fetch worker raised: %s", exc)
+                    continue
+                if frame is not None and not frame.empty:
+                    fetched[code] = frame
 
     # A name with no usable adjustment factors is dropped rather than benched on
     # raw prices, so the drop has to be visible or it becomes its own silent bias.
@@ -484,6 +574,9 @@ def _load_csi300_panel(start: str, end: str) -> dict[str, pd.DataFrame]:
         "constituent_count": len(codes),
         # Prices are corporate-action adjusted; raw pro.daily is not.
         "price_adjustment": "qfq",
+        # Which source actually served the bars. Recorded so a run can be
+        # reproduced and so a silent fallback to the network is visible.
+        "price_source": "local_warehouse" if served_locally >= max(2, int(len(codes) * 0.8)) else "tushare",
         "dropped_unadjustable": len(dropped),
         # Sector labels attach later, outside the pickled price panel (see
         # _attach_sector_column); null/0.0 until then, and they stay that way
