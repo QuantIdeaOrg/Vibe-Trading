@@ -454,6 +454,7 @@ def register_system_routes(
     _ACTION_LABELS: dict[str, str] = {
         "factor_mining": "因子挖掘",
         "alpha_bench": "因子评测",
+        "data_coverage": "数据覆盖范围",
         "research_lab": "研究实验",
         "backtest": "策略回测",
         "create_hypothesis": "登记研究假设",

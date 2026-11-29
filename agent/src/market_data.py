@@ -645,6 +645,37 @@ def fetch_market_data(
     return payload
 
 
+def _local_coverage_hint() -> str:
+    """Describe the warehouse's price range in one clause, or nothing.
+
+    Appended to "no data" errors so the reader can tell a bad date window from a
+    bad symbol. The distinction matters because the two have opposite fixes, and
+    the raw message — "no data returned for any requested symbol" — is true of
+    both.
+
+    Returns:
+        A sentence fragment ending in a period, or an empty string when the
+        warehouse is unreadable or empty.
+    """
+    try:
+        from src.data_gateway.local_ingest import reader
+        from src.data_gateway.local_ingest.settings import load_settings
+
+        stats = reader.stats("daily_kline", settings=load_settings())
+        if not stats.first or not stats.latest:
+            return ""
+        return (
+            f" The local warehouse covers {stats.first}..{stats.latest}; "
+            "a request ending later than that is answered remotely."
+        )
+    except Exception as exc:  # noqa: BLE001 - a hint must never be why a call fails
+        # Logged rather than silent: an empty hint is indistinguishable from
+        # "no coverage" in the message it appends to, and that ambiguity once
+        # hid a circular import here for three runs.
+        logger.debug("market-data coverage hint unavailable: %s", exc)
+        return ""
+
+
 def fetch_market_data_json(**kwargs: Any) -> str:
     """Fetch market data and return strict JSON.
 
@@ -658,15 +689,25 @@ def fetch_market_data_json(**kwargs: Any) -> str:
     payload = fetch_market_data(**kwargs)
     unresolved = payload.get("_unresolved") or []
     if unresolved and not any(not str(key).startswith("_") for key in payload):
-        payload = {
-            "status": "error",
-            "error_code": "no_market_data",
-            "error": (
+        # Keep whatever message the inner layer produced. It may already carry a
+        # resolved source name — the gateway names the source it actually tried,
+        # which is more useful than the "auto" this function was called with —
+        # and dropping it in favour of a locally built string loses that. The
+        # coverage hint is appended either way.
+        base = str(payload.get("error") or "").strip()
+        if not base:
+            base = (
                 f"No data returned for any requested symbol: {', '.join(map(str, unresolved))} "
                 f"({kwargs.get('start_date')}..{kwargs.get('end_date')}, "
                 f"source={kwargs.get('source', 'auto')}). Check the symbol suffix and the date "
-                "range or try another source. Read _diagnostics for attempted sources and recovery steps."
-            ),
+                "range or try another source. Read _diagnostics for attempted sources "
+                "and recovery steps."
+            )
+        hint = _local_coverage_hint()
+        payload = {
             **payload,
+            "status": "error",
+            "error_code": "no_market_data",
+            "error": base if hint and hint.strip() in base else base + hint,
         }
     return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
