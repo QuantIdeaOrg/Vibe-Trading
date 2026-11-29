@@ -234,6 +234,81 @@ def _load_baostock_valuation(
     return nan_frames
 
 
+def _load_from_warehouse(
+    symbols: Sequence[str],
+    fields: Sequence[str],
+    start: str,
+    end: str,
+) -> dict[str, dict[str, pd.Series]] | None:
+    """Read whitelisted fields from the local warehouse when it covers the range.
+
+    ``daily_basic`` is collected locally for the same window as the price data,
+    and the columns are the same ones this module serves. Reading them from disk
+    turns a per-symbol network round-trip into one query, and removes the rate
+    limit that made a mining round wait through 5/20/40-second backoffs.
+
+    Returned ``None`` rather than partial data when the range is not covered: a
+    half-filled panel would be indistinguishable from a genuinely sparse one,
+    and the caller can still reach the network.
+
+    Args:
+        symbols: Panel symbols; only CN equities are in that dataset.
+        fields: Requested field names, already validated.
+        start: Inclusive start date.
+        end: Inclusive end date.
+
+    Returns:
+        ``field -> {symbol: series}`` indexed by trade date, or None.
+    """
+    try:
+        from src.data_gateway.local_ingest import reader
+        from src.data_gateway.local_ingest.settings import load_settings
+    except ImportError:
+        return None
+
+    try:
+        settings = load_settings()
+        stats = reader.stats("daily_basic", settings=settings)
+        if not stats.first or not stats.latest:
+            return None
+        # Same coverage rule as the bar loader: serving a range the warehouse
+        # only partly holds would silently truncate the panel.
+        if stats.first > start or stats.latest < end:
+            logger.debug(
+                "warehouse covers %s..%s, request %s..%s; using the network for val:*",
+                stats.first, stats.latest, start, end,
+            )
+            return None
+        frame = reader.read(
+            "daily_basic", start, end, codes=list(symbols), settings=settings
+        )
+    except Exception as exc:  # noqa: BLE001 - an unreadable warehouse is a miss, not an error
+        logger.debug("warehouse read failed for val:* (%s); using the network", exc)
+        return None
+
+    if frame is None or frame.empty:
+        return None
+
+    out: dict[str, dict[str, pd.Series]] = {field: {} for field in fields}
+    for field in fields:
+        if field not in frame.columns:
+            continue
+        wide = frame.pivot_table(
+            index="trade_date", columns="stock_code", values=field, aggfunc="first"
+        )
+        wide.index = pd.to_datetime(wide.index, errors="coerce")
+        wide = wide[wide.index.notna()].sort_index()
+        for code in wide.columns:
+            series = pd.to_numeric(wide[code], errors="coerce").dropna()
+            if not series.empty:
+                out[field][str(code)] = series
+    logger.debug(
+        "warehouse served val:%s for %d symbol(s)",
+        list(fields), len(next(iter(out.values()), {})),
+    )
+    return out
+
+
 def load_valuation_panel(
     *,
     symbols: Sequence[str],
@@ -277,13 +352,24 @@ def load_valuation_panel(
     if not cn_symbols:
         return {field: _nan_frame() for field in checked}
 
-    api = _resolve_tushare_api(api)
-
     sd = start.replace("-", "")
     ed = end.replace("-", "")
     series_by_field: dict[str, dict[str, pd.Series]] = {field: {} for field in checked}
 
-    if api is not None:
+    # Local first. The warehouse holds the same columns for the same window as
+    # the price panel, so reading it costs one query instead of one round-trip
+    # and one rate-limit slot per symbol. Only fields it cannot serve fall
+    # through to the network below.
+    warehouse = _load_from_warehouse(cn_symbols, checked, start, end)
+    if warehouse:
+        for field, per_code in warehouse.items():
+            if per_code:
+                series_by_field[field] = per_code
+
+    pending = [field for field in checked if not series_by_field[field]]
+    api = _resolve_tushare_api(api) if pending else None
+
+    if api is not None and pending:
         for code in cn_symbols:
             try:
                 basic = _call_with_backoff(
@@ -291,7 +377,7 @@ def load_valuation_panel(
                     ts_code=code,
                     start_date=sd,
                     end_date=ed,
-                    fields="ts_code,trade_date," + ",".join(checked),
+                    fields="ts_code,trade_date," + ",".join(pending),
                 )
             except Exception as exc:  # noqa: BLE001 - one bad fetch must not raise
                 logger.warning("daily_basic valuation fetch failed for %s: %s", code, exc)
@@ -302,7 +388,7 @@ def load_valuation_panel(
             basic = basic.copy()
             basic["trade_date"] = pd.to_datetime(basic["trade_date"], errors="coerce")
             basic = basic.dropna(subset=["trade_date"]).set_index("trade_date").sort_index()
-            for field in checked:
+            for field in pending:
                 if field in basic.columns:
                     series_by_field[field][code] = pd.to_numeric(
                         basic[field], errors="coerce"
