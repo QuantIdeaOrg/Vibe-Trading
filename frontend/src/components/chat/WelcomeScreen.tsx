@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpRight, ChevronDown, TrendingUp, Globe, Sparkles, Users, UserCircle2, NotebookPen, Landmark, Gem, Search, WalletCards } from "lucide-react";
 import { BrandMark } from "@/components/common/BrandMark";
+import { SkillCatalog } from "@/components/chat/SkillCatalog";
 
 interface Example {
   titleKey: string;
@@ -336,6 +337,11 @@ export function WelcomeScreen({ onExample }: Props) {
           ))}
         </ul>
       </section>
+
+      {/* Placed between the curated examples and the full example library:
+          tasks answer "what do I want", examples answer "how do I ask", and
+          this answers "what can the system actually do". */}
+      <SkillCatalog onPick={onExample} />
 
       <div className="mt-8">
         <button

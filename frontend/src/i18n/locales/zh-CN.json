@@ -479,6 +479,25 @@
     "quickActions": "快捷操作",
     "browseAllExamples": "浏览全部示例",
     "featured": "精选示例",
+    "skills": {
+      "title": "系统现有能力",
+      "searchPlaceholder": "搜索能力…",
+      "searchAria": "按名称或描述搜索技能",
+      "noMatch": "没有匹配「{{query}}」的技能。",
+      "pickPrompt": "使用 {{name}} 技能：",
+      "category": {
+        "analysis": "研究分析",
+        "strategy": "策略构建",
+        "tool": "工具",
+        "asset-class": "资产类别",
+        "data-source": "数据源",
+        "flow": "资金流",
+        "crypto": "数字货币",
+        "research": "研究方法",
+        "risk-analysis": "风险分析",
+        "other": "其他"
+      }
+    },
     "greetings": {
       "morning1": "早上好。",
       "morning2": "早上好，随时可以开始。",

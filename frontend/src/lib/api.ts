@@ -585,6 +585,18 @@ export interface SaveResearchArtifactRequest {
 }
 
 export type LabAction = "cost_sensitivity" | "walk_forward" | "factor_audit" | "replay";
+
+/**
+ * One installed skill.
+ *
+ * `category` groups 89 entries into the nine buckets the loader declares —
+ * without it the browser would be one flat list of 89 long descriptions.
+ */
+export interface SkillInfo {
+  name: string;
+  description: string;
+  category: string;
+}
 export interface LabCatalog {
   runs: Array<{ id: string; codes: string[]; start_date: string; end_date: string; has_prices: boolean; has_trace: boolean; parameters: Record<string, string | number | boolean | null> }>;
   cases: Array<{ id: string; scenario: string; prompt: string; checks: string[] }>;
@@ -778,6 +790,8 @@ export interface SoftwareUpdate {
 }
 
 export const api = {
+  /** Installed skill inventory, used by the capability browser on the agent page. */
+  listSkills: () => request<SkillInfo[]>("/skills"),
   dataScans: () => request<ScanJob[]>("/data/scans"),
   createDataScan: (spec: HistorySpec) => request<ScanJob>("/data/scans", { method: "POST", body: JSON.stringify(spec) }),
   cancelDataScan: (id: string) => request<ScanJob>(`/data/scans/${encodeURIComponent(id)}/cancel`, { method: "POST" }),

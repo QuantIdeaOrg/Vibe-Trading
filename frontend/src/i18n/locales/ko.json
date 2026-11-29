@@ -479,6 +479,25 @@
     "quickActions": "빠른 작업",
     "browseAllExamples": "모든 예시 보기",
     "featured": "추천 예시",
+    "skills": {
+      "title": "What this system can do",
+      "searchPlaceholder": "Search capabilities…",
+      "searchAria": "Search skills by name or description",
+      "noMatch": "No skill matches \"{{query}}\".",
+      "pickPrompt": "Use the {{name}} skill: ",
+      "category": {
+        "analysis": "Research and analysis",
+        "strategy": "Strategy construction",
+        "tool": "Tooling",
+        "asset-class": "Asset class",
+        "data-source": "Data source",
+        "flow": "Money flow",
+        "crypto": "Crypto",
+        "research": "Research method",
+        "risk-analysis": "Risk analysis",
+        "other": "Other"
+      }
+    },
     "greetings": {
       "morning1": "좋은 아침입니다.",
       "morning2": "좋은 아침입니다. 언제든 시작하세요.",

@@ -485,6 +485,25 @@
     "quickActions": "Schnellaktionen",
     "browseAllExamples": "Alle Beispiele durchsuchen",
     "featured": "Ausgewählte Beispiele",
+    "skills": {
+      "title": "What this system can do",
+      "searchPlaceholder": "Search capabilities…",
+      "searchAria": "Search skills by name or description",
+      "noMatch": "No skill matches \"{{query}}\".",
+      "pickPrompt": "Use the {{name}} skill: ",
+      "category": {
+        "analysis": "Research and analysis",
+        "strategy": "Strategy construction",
+        "tool": "Tooling",
+        "asset-class": "Asset class",
+        "data-source": "Data source",
+        "flow": "Money flow",
+        "crypto": "Crypto",
+        "research": "Research method",
+        "risk-analysis": "Risk analysis",
+        "other": "Other"
+      }
+    },
     "greetings": {
       "morning1": "Guten Morgen.",
       "morning2": "Morgen — ich bin bereit, wenn du es bist.",

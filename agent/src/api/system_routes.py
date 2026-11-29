@@ -431,6 +431,10 @@ def register_system_routes(
             {
                 "name": s.name,
                 "description": s.description,
+                # Category drives the grouping in the UI's capability browser.
+                # Omitted before because only the prompt needed it; the panel
+                # cannot group 89 skills without it.
+                "category": s.category,
             }
             for s in loader.skills
         ]
