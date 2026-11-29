@@ -1,6 +1,7 @@
 ---
 name: vnpy-export
 description: Export a Vibe-Trading backtest strategy to a runnable vnpy CtaTemplate Python class — supports A-share equities, futures, and crypto via BarGenerator + ArrayManager.
+description_zh: "把 Vibe-Trading 的回测策略导出为可运行的 vnpy CtaTemplate 类——通过 BarGenerator + ArrayManager 支持 A 股股票、期货与加密。"
 category: tool
 ---
 

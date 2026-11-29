@@ -1,6 +1,7 @@
 ---
 name: cross-market-strategy
 description: Write signal_engine.py for portfolios spanning multiple markets (A-shares + crypto, equity + forex, etc.)
+description_zh: "为跨市场组合（A股 + 加密、股票 + 外汇等）编写 signal_engine.py。"
 category: strategy
 ---
 

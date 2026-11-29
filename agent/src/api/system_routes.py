@@ -435,6 +435,10 @@ def register_system_routes(
                 # Omitted before because only the prompt needed it; the panel
                 # cannot group 89 skills without it.
                 "category": s.category,
+                # Optional Chinese description from the SKILL.md frontmatter.
+                # None when untranslated, so the client falls back to English
+                # rather than showing an empty row.
+                "description_zh": s.metadata.get("description_zh") or None,
             }
             for s in loader.skills
         ]

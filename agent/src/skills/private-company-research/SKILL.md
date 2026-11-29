@@ -2,6 +2,7 @@
 name: private-company-research
 category: analysis
 description: "Deep research framework for pre-IPO / private companies (Ant Group, SpaceX, Stripe, ByteDance...). Six analyst lenses — business model, financial forensics, competitive landscape, risk & governance, tech & IP, alternative-data signals — run in parallel via run_swarm, then cross-validated for signal consistency before any verdict. Built around the core challenge of private-company work: information is scarce, so every data point carries a confidence label (high / medium / low), inference is shown separately from fact, and 'I don't know' is a valid output. Outputs a fair-value range, exit-path analysis, and an information-gap map. Use for any unlisted company where you need to judge what the business is actually worth."
+description_zh: "Pre-IPO 与非上市公司深度研究框架（蚂蚁、SpaceX、Stripe、字节跳动等）。六个分析视角——商业模式、财报法证、竞争格局、风险与治理、技术与 IP、另类数据信号——通过 run_swarm 并行，出结论前交叉验证信号一致性。围绕非上市公司研究的核心难点：信息稀缺，所以每个数据点带置信标签（高 / 中 / 低），推断与事实分开呈现，「我不知道」是有效输出。产出公允价值区间、退出路径分析与信息缺口地图。适用于任何需要判断这门生意到底值多少钱的未上市公司。"
 ---
 
 # Private-Company Research: Multi-Lens Deep Framework

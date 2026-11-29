@@ -1,6 +1,7 @@
 ---
 name: risk-analysis
 description: Risk measurement and stress testing — VaR/CVaR/max drawdown calculation, Monte Carlo simulation, extreme-value tail-risk analysis, and historical scenario stress testing.
+description_zh: "风险度量与压力测试——VaR / CVaR / 最大回撤计算、蒙特卡洛模拟、极值尾部风险分析、历史情景压力测试。"
 category: analysis
 ---
 

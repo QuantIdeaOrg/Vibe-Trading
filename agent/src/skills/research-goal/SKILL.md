@@ -1,6 +1,7 @@
 ---
 name: research-goal
 description: Goal-driven finance research workflow: attach a research-only objective, track criteria, and add evidence while avoiding live trading execution.
+description_zh: "目标驱动的金融研究工作流：挂一个仅研究性质的目标、跟踪验收条件、添加证据，同时避免实盘交易执行。"
 category: flow
 ---
 

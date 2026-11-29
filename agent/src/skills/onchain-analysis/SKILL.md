@@ -1,6 +1,7 @@
 ---
 name: onchain-analysis
 description: On-chain data analysis — active addresses / whale tracking / TVL / DEX liquidity, interpretation and signal generation using on-chain valuation metrics such as MVRV / NVT / SOPR.
+description_zh: "链上数据分析——活跃地址 / 巨鲸追踪 / TVL / DEX 流动性，用 MVRV / NVT / SOPR 等链上估值指标做解读与信号生成。"
 category: crypto
 ---
 

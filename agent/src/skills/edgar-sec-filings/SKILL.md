@@ -1,6 +1,7 @@
 ---
 name: edgar-sec-filings
 description: SEC EDGAR filing analysis — 10-K, 10-Q, 8-K, proxy statements, insider Form 4. Extract key financials, risk factors, management discussion, and generate investment signals from US public company filings.
+description_zh: "SEC EDGAR 文件分析——10-K、10-Q、8-K、股东会文件、内部人 Form 4。提取关键财务、风险因素、管理层讨论，从美国上市公司文件中生成投资信号。"
 category: flow
 ---
 # SEC EDGAR Filing Analysis

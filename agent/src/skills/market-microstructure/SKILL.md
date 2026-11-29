@@ -1,6 +1,7 @@
 ---
 name: market-microstructure
 description: "Market microstructure: bid-ask spread analysis, order-flow toxicity metrics (VPIN / Kyle lambda), liquidity measures (Amihud / Roll), price-impact models, limit-order-book analysis, and China A-share call auction / block trade mechanics."
+description_zh: "市场微观结构：买卖价差分析、订单流毒性指标（VPIN / Kyle lambda）、流动性度量（Amihud / Roll）、价格冲击模型、限价订单簿分析，以及 A 股集合竞价与大宗交易机制。"
 category: analysis
 ---
 

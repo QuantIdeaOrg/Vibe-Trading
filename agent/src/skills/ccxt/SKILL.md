@@ -2,6 +2,7 @@
 name: ccxt
 category: data-source
 description: CCXT unified crypto exchange library (100+ exchanges). Free public market data. Fallback when OKX is unavailable.
+description_zh: "CCXT 统一加密交易所库（100+ 交易所）。免费公开行情。OKX 不可用时的后备。"
 ---
 
 ## Overview

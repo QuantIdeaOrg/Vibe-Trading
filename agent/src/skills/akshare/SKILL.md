@@ -2,6 +2,7 @@
 name: akshare
 category: data-source
 description: AKShare financial data aggregator (18k+ stars). Free, no API key. Covers A-shares, US, HK, futures, macro, forex. Primary fallback for tushare and yfinance.
+description_zh: "AKShare 金融数据聚合库（18k+ stars）。免费、无需 API key。覆盖 A 股、美股、港股、期货、宏观、外汇。是 tushare 与 yfinance 的主要后备源。"
 ---
 
 ## Overview

@@ -1,6 +1,7 @@
 ---
 name: ml-strategy
 description: Machine-learning predictive strategy based on sklearn walk-forward training, feature engineering, and signal generation. Suitable for any OHLCV data.
+description_zh: "基于 sklearn 滚动前推训练的机器学习预测策略，含特征工程与信号生成。适用于任意 OHLCV 数据。"
 category: strategy
 ---
 # Machine-Learning Predictive Strategy

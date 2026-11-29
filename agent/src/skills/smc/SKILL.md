@@ -1,6 +1,7 @@
 ---
 name: smc
 description: Smart Money Concepts (ICT) signal engine. Uses the smartmoneyconcepts library to implement institutional-trading-school analysis of BOS, ChoCH, FVG, and order blocks (OB).
+description_zh: "聪明钱概念（ICT）信号引擎。用 smartmoneyconcepts 库实现机构交易流派的 BOS、ChoCH、FVG、订单块（OB）分析。"
 category: strategy
 ---
 # Smart Money Concepts

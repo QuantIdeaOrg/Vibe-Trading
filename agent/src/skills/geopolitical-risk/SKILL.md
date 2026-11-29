@@ -1,6 +1,7 @@
 ---
 name: geopolitical-risk
 description: "Geopolitical risk analysis: quantify crisis signals, identify precursors, and build event-driven strategies for war, sanctions, and supply disruption scenarios."
+description_zh: "地缘风险分析：量化危机信号、识别前兆，针对战争、制裁、供应中断情景构建事件驱动策略。"
 category: tool
 ---
 

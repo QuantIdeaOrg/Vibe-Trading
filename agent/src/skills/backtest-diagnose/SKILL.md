@@ -1,6 +1,7 @@
 ---
 name: backtest-diagnose
 description: Diagnose failed or underperforming backtests, locate the root cause, and fix the issue
+description_zh: "诊断失败或表现不佳的回测，定位根因并修复。"
 category: tool
 ---
 

@@ -1,6 +1,7 @@
 ---
 name: strategy-generate
 description: Create, modify, and optimize quantitative trading strategies, then backtest and evaluate them.
+description_zh: "创建、修改、优化量化交易策略，并回测与评估。"
 category: strategy
 ---
 

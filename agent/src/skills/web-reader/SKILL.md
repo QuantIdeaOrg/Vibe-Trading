@@ -1,6 +1,7 @@
 ---
 name: web-reader
 description: Read web pages, articles, and document links by converting URLs into Markdown text. Use the `read_url` tool directly, without bash. Sends the full URL to the third-party Jina Reader (r.jina.ai).
+description_zh: "把 URL 转成 Markdown 文本，读取网页、文章与文档链接。直接用 `read_url` 工具，不要用 bash。会把完整 URL 发给第三方 Jina Reader（r.jina.ai）。"
 category: tool
 ---
 # Web Reading

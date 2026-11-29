@@ -2,6 +2,7 @@
 name: management-deep-dive
 category: analysis
 description: "Deep management assessment — the 'buying a stock is buying a person' layer. For a company or a named executive, evaluate integrity (promise-vs-delivery tracking, crisis behavior, stakeholder treatment), ability (strategic foresight, execution, capital-allocation record) and governance (equity structure, compensation, related-party deals). Outputs a weighted score across integrity / ability / capital-allocation / governance plus Duan Yongping's 3-question verdict ('would you hand this person your money for 10 years'). Use when standard research leaves management quality uncertain, or when management IS the investment thesis."
+description_zh: "管理层深度评估——「买股票就是买人」这一层。针对公司或具名高管，评估诚信（承诺与兑现的差距、危机行为、对待利益相关方）、能力（战略远见、执行力、资本配置记录）、治理（股权结构、薪酬、关联交易）。输出诚信 / 能力 / 资本配置 / 治理的加权评分，以及段永平式三问判断（「你愿意把钱交给这个人管 10 年吗」）。适用于常规研究后管理层质量仍不确定，或管理层本身就是投资逻辑的情形。"
 ---
 
 # Management Deep Dive: Buying a Stock Is Buying a Person

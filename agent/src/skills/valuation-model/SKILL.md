@@ -1,6 +1,7 @@
 ---
 name: valuation-model
 description: Valuation methodology — absolute valuation with DCF / DDM / SOTP, relative valuation with PE-Band / PB-ROE / EV-EBITDA, sensitivity analysis, and valuation-trap detection.
+description_zh: "估值方法论——绝对估值（DCF / DDM / SOTP）、相对估值（PE-Band / PB-ROE / EV-EBITDA）、敏感性分析、估值陷阱识别。"
 category: analysis
 ---
 

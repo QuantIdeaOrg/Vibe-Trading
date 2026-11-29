@@ -1,6 +1,7 @@
 ---
 name: adr-hshare
 description: ADR/H-share/A-share cross-listing premium analysis — track pricing gaps between US-listed ADRs, HK-listed H-shares, and A-shares for arbitrage signals, dual-listing valuation, and delisting risk assessment.
+description_zh: "ADR / H股 / A股跨市场溢价分析——追踪美股 ADR、港股 H 股与 A 股之间的价差，用于套利信号、双重上市估值与退市风险评估。"
 category: flow
 ---
 # ADR / H-Share / A-Share Cross-Listing Analysis

@@ -1,6 +1,7 @@
 ---
 name: event-driven
 description: Event-driven strategy based on sentiment-scored signals from news, announcements, and macro events. The LLM acts as the NLP engine, and event data follows a CSV schema.
+description_zh: "事件驱动策略，基于新闻、公告、宏观事件的情感打分信号。LLM 充当 NLP 引擎，事件数据遵循 CSV schema。"
 category: strategy
 ---
 # Event-Driven Strategy

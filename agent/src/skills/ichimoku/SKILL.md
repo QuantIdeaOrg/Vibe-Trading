@@ -1,6 +1,7 @@
 ---
 name: ichimoku
 description: Ichimoku Kinko Hyo five-line system signal engine. A standalone Japanese technical-analysis school that generates trading signals from Tenkan/Kijun crossovers, cloud position, and Chikou confirmation. Pure pandas implementation.
+description_zh: "一目均衡表五线系统信号引擎。独立的日本技术分析流派，由转换线与基准线交叉、云层位置、迟行线确认产生信号。纯 pandas 实现。"
 category: strategy
 ---
 # Ichimoku Kinko Hyo

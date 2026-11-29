@@ -1,6 +1,7 @@
 ---
 name: doc-reader
 description: Read any common document/data file — PDF, Word (.docx), Excel (.xlsx/.xls), PowerPoint (.pptx), images (OCR), CSV/TSV, plain text, JSON/YAML/TOML, HTML/XML, and most source-code files. Use the `read_document` tool.
+description_zh: "读取任何常见文档与数据文件——PDF、Word（.docx）、Excel（.xlsx/.xls）、PowerPoint（.pptx）、图片（OCR）、CSV/TSV、纯文本、JSON/YAML/TOML、HTML/XML，以及多数源码文件。使用 `read_document` 工具。"
 category: tool
 ---
 # Universal Document Reader

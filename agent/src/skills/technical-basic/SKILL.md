@@ -1,6 +1,7 @@
 ---
 name: technical-basic
 description: Core technical indicator collection (trend EMA/ADX + mean-reversion BB/RSI + volume-price OBV/volume ratio), generates a composite signal via three-dimensional voting. Pure pandas implementation for any OHLCV data.
+description_zh: "核心指标集合（趋势 EMA/ADX + 均值回归 BB/RSI + 量价 OBV/量比），三维投票合成信号。纯 pandas 实现，适用任意 OHLCV 数据。"
 category: strategy
 ---
 # Core Technical Indicator Collection

@@ -1,6 +1,7 @@
 ---
 name: options-strategy
 description: Options strategy framework supporting Black-Scholes pricing, Greeks analysis, and multi-leg backtesting. Suitable for cryptocurrency and equity options.
+description_zh: "期权策略框架，支持 Black-Scholes 定价、Greeks 分析与多腿回测。适用于加密货币与股票期权。"
 category: asset-class
 ---
 

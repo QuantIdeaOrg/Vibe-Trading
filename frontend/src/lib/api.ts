@@ -591,10 +591,14 @@ export type LabAction = "cost_sensitivity" | "walk_forward" | "factor_audit" | "
  *
  * `category` groups 89 entries into the nine buckets the loader declares —
  * without it the browser would be one flat list of 89 long descriptions.
+ *
+ * `description_zh` is null when the skill has no Chinese translation in its
+ * frontmatter; the UI falls back to `description` rather than rendering blank.
  */
 export interface SkillInfo {
   name: string;
   description: string;
+  description_zh?: string | null;
   category: string;
 }
 export interface LabCatalog {

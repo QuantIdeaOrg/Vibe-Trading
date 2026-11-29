@@ -1,6 +1,7 @@
 ---
 name: liquidation-heatmap
 description: Liquidation level analysis and heatmap interpretation — identify leveraged position concentration, liquidation cascades, stop-hunt zones, and use liquidation data as support/resistance signals.
+description_zh: "清算价位分析与热力图解读——识别杠杆仓位密集区、清算连锁、扫止损区域，并把清算数据用作支撑 / 阻力信号。"
 category: crypto
 ---
 # Liquidation Heatmap & Level Analysis

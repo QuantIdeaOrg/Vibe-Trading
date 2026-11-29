@@ -1,6 +1,7 @@
 ---
 name: us-etf-flow
 description: US ETF fund flow analysis, sector rotation breadth, and style factor flows — track institutional capital movement via ETF creation/redemption, sector breadth signals, and thematic momentum.
+description_zh: "美股 ETF 资金流分析、行业轮动宽度、风格因子流向——通过 ETF 申购赎回跟踪机构资金动向、行业宽度信号与主题动量。"
 category: flow
 ---
 # US ETF Flow & Sector Breadth Analysis

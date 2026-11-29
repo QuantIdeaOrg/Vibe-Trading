@@ -1,6 +1,7 @@
 ---
 name: candlestick
 description: Candlestick pattern recognition engine, pure pandas vectorized implementation of 15 classic candlestick patterns (5 single-candle + 5 double-candle + 4 triple-candle + 1 trend confirmation), generating a composite signal from bullish/bearish pattern scores.
+description_zh: "K 线形态识别引擎，纯 pandas 向量化实现 15 种经典形态（5 单根 + 5 双根 + 4 三根 + 1 趋势确认），由看涨与看跌形态得分合成信号。"
 category: strategy
 ---
 # Candlestick Pattern Recognition

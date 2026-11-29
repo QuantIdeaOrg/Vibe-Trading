@@ -1,6 +1,7 @@
 ---
 name: quant-statistics
 description: "Quantitative statistical methods: ADF unit-root / cointegration tests, GARCH volatility modeling, regression diagnostics (heteroskedasticity / autocorrelation), Bootstrap, and hypothesis testing."
+description_zh: "定量统计方法：ADF 单位根 / 协整检验、GARCH 波动率建模、回归诊断（异方差 / 自相关）、Bootstrap、假设检验。"
 category: analysis
 ---
 

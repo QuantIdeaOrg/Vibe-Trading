@@ -1,6 +1,7 @@
 ---
 name: defi-yield
 description: DeFi yield analysis and optimization — lending rates, LP yields, staking returns, yield farming strategies, risk-adjusted yield comparison, and protocol-level sustainability assessment.
+description_zh: "DeFi 收益分析与优化——借贷利率、LP 收益、质押回报、流动性挖矿策略、风险调整后收益比较、协议级可持续性评估。"
 category: crypto
 ---
 # DeFi Yield Analysis & Optimization

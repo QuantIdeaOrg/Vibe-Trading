@@ -1,6 +1,7 @@
 ---
 name: perp-funding-basis
 description: Perpetual futures funding rate analysis and cash-carry basis trading — funding rate regimes, annualized basis signals, carry trade construction, and funding rate arbitrage between exchanges.
+description_zh: "永续合约资金费率分析与期现基差交易——资金费率状态、年化基差信号、carry 交易构建、跨所资金费率套利。"
 category: crypto
 ---
 # Perpetual Funding Rate & Basis Trading

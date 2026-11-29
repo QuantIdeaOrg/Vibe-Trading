@@ -1,6 +1,7 @@
 ---
 name: investor-lenses
 description: Named investor reasoning frameworks packaged as reusable analytical lenses — 12 lenses (deep value, quality franchise, inversion, scuttlebutt growth, GARP, cycle positioning, debt cycle, forensic short, cost drag, right-business, weak-system contrarian, three questions) that stack on top of evidence already gathered, each with ordered priority signals, hard disqualifiers, and documented failure modes.
+description_zh: "把知名投资者的推理框架封装成可复用的分析透镜——12 种（深度价值、优质特许经营、逆向、草根调研成长、GARP、周期定位、债务周期、法证做空、成本拖累、对的生意、弱系统逆向、三问），叠加在已有证据之上，每种都带排序后的优先信号、硬性淘汰条件和已记录的失效模式。"
 category: analysis
 ---
 

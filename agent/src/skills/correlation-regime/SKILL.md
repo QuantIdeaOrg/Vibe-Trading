@@ -1,6 +1,7 @@
 ---
 name: correlation-regime
 description: Correlation-regime detection and crisis attribution — edge-density regime states with hysteresis, causal (no look-ahead) smoothing, regime-aware exposure context, first-mover crisis attribution with honest NAME / MACRO / AMBIGUOUS / ABSTAIN verdicts, and a correlation-rewiring leaderboard that catches slow bleed-outs
+description_zh: "相关状态识别与危机归因——带迟滞的边密度状态、因果（无前视）平滑、状态感知的暴露背景、先动者危机归因（输出 NAME / MACRO / AMBIGUOUS / ABSTAIN 判断），以及捕捉缓慢失血的「相关性重连」排行。"
 category: analysis
 ---
 

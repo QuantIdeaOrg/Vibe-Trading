@@ -1,6 +1,7 @@
 ---
 name: execution-model
 description: Trade execution modeling (backtest only) — slippage formulas (linear / square-root impact), VWAP/TWAP execution logic, market-impact cost estimation, and execution-assumption configuration.
+description_zh: "交易执行建模（仅用于回测）——滑点公式（线性 / 平方根冲击）、VWAP/TWAP 执行逻辑、市场冲击成本估算、执行假设配置。"
 category: strategy
 ---
 

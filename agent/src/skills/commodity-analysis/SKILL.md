@@ -1,6 +1,7 @@
 ---
 name: commodity-analysis
 description: Commodity analysis (oil supply-demand balance / gold pricing / copper as an economic predictor / inventory cycles / futures premium-discount structure / seasonality), generating directional commodity signals.
+description_zh: "商品分析（原油供需平衡 / 黄金定价 / 铜作为经济先行指标 / 库存周期 / 期货升贴水结构 / 季节性），产出商品方向性信号。"
 category: analysis
 ---
 # Commodity Analysis

@@ -1,6 +1,7 @@
 ---
 name: alpha-zoo
 description: Browse and bench the bundled alpha zoos — prebuilt cross-sectional factor libraries (Kakushadze 101, GTJA 191, Qlib 158, Fama-French / Carhart). Use when the user asks "which alphas exist", wants metadata on a named alpha, or wants to run IC/IR on a whole zoo over a universe.
+description_zh: "浏览并测试内置的 alpha 库——预置截面因子库（Kakushadze 101、GTJA 191、Qlib 158、Fama-French / Carhart）。适用于用户问「有哪些 alpha」、要某个具名 alpha 的元数据，或想在整个票池上对整库跑 IC/IR。"
 category: research
 ---
 # Alpha Zoo

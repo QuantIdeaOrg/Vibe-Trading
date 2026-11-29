@@ -2,6 +2,7 @@
 name: bottleneck-hunter
 category: strategy
 description: "Supply-chain bottleneck arbitrage. Given a super-trend (AI infra, energy transition, defense, semiconductor reshoring, space economy), decompose its physical supply chain down to Layer 2/3 choke points (optics, lasers, InP/SOI substrates, IC substrates, probe cards, specialty fiberglass...) and surface under-the-radar listed companies sitting on each bottleneck. Scores each link on 6 scarcity criteria, applies mandatory valuation gates (PS/PE/safety-margin) via the financial_rigor tool, and Munger-style reverse-validates. Outputs a ranked bottleneck opportunity board. Use when the user wants hidden beneficiaries of a structural trend rather than already-priced leaders."
+description_zh: "供应链瓶颈套利。给定一个超级趋势（AI 基建、能源转型、军工、半导体回流、太空经济），把物理供应链拆到第 2/3 层的卡脖子环节（光学、激光、InP/SOI 衬底、IC 载板、探针卡、特种玻纤等），找出卡在每处瓶颈上的低调上市公司。对每个环节按 6 项稀缺性标准打分，用 financial_rigor 工具执行强制估值门槛（PS / PE / 安全边际），再做芒格式反向验证。输出排序后的瓶颈机会板。适用于想找结构性趋势的隐藏受益者、而非已被定价的龙头。"
 ---
 
 # Supply-Chain Bottleneck Hunter

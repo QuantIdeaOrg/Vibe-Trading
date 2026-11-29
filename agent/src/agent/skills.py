@@ -143,6 +143,14 @@ class SkillsLoader:
     def get_descriptions(self) -> str:
         """Return skills grouped by category for the system prompt.
 
+        Uses ``skill.description`` (English) even when a skill declares
+        ``description_zh``: that field exists for the UI's capability browser,
+        not for the prompt. Two reasons not to switch — the model reads the
+        English SKILL.md body once it calls ``load_skill``, so a Chinese summary
+        would introduce a language switch mid-document; and this text is part of
+        the byte-stable system prompt, so changing it invalidates the provider
+        prefix cache for every existing session.
+
         Returns:
             Grouped skill list with category headers.
         """

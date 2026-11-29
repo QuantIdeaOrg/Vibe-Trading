@@ -1,6 +1,7 @@
 ---
 name: strategy-discovery
 description: "Strategy Discovery: evidence-gated facade over Alpha Zoo + the SDM strategy store — answers what strategies exist and what state they are in, with per-regime evidence instead of scenario tags; reports evidence freshness on every returned row and rebuilds the disposable evidence cache from local backtest runs."
+description_zh: "策略发现：架在 Alpha Zoo + SDM 策略库之上的证据门控门面——回答有哪些策略、各自处于什么状态，用分状态证据替代场景标签；每条返回行都报告证据新鲜度，并从本地回测重建可丢弃的证据缓存。"
 category: research
 ---
 

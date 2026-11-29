@@ -2,6 +2,7 @@
 name: deep-company-series
 category: analysis
 description: "Write a publication-grade 8-part deep-dive series on a single company (~120k words total): cognitive reset / moat / profit engine / hidden assets / era variable (e.g. AI) / financials Buffett-style / management / valuation+redlines. The core IP is NOT writing but REVISING — a strict fact-check checklist catches pseudo-precision (probability-weighted expectations, third-party MAU discrepancies, linear extrapolation), absolute language, and cross-article number inconsistencies that most finance long-forms violate. Each piece stands alone but shares one valuation/management/price framework. Use when the user wants textbook-level depth on one company for public publishing (a single research report or earnings note is NOT this — use investment-research / earnings-review instead)."
+description_zh: "为单一公司撰写出版级 8 篇深度系列（合计约 12 万字）：认知重置 / 护城河 / 利润引擎 / 隐藏资产 / 时代变量（如 AI）/ 巴菲特式财报解读 / 管理层 / 估值与红线。核心不在写而在**改**——严格的事实核查清单能抓出伪精确（概率加权预期、第三方 MAU 差异、线性外推）、绝对化措辞、跨篇数字不一致。适用于面向公开出版的单公司教科书级深度研究（单篇研报或财报点评不是这个，用 investment-research / earnings-review）。"
 ---
 
 # Deep-Company Series: An 8-Part Deep Dive on One Company

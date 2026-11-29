@@ -1,6 +1,7 @@
 ---
 name: macro-analysis
 description: Macroeconomic cycle positioning and central-bank policy interpretation, including GDP/CPI/PMI/rates/FX analysis, with output in the form of major-asset allocation tilts.
+description_zh: "宏观经济周期定位与央行政策解读，含 GDP / CPI / PMI / 利率 / 汇率分析，输出为大类资产配置倾斜。"
 category: analysis
 ---
 

@@ -1,6 +1,7 @@
 ---
 name: crypto-derivatives
 description: Crypto-derivatives strategies — perpetual funding-rate arbitrage, futures term-structure contango/backwardation trading, and option volatility-smile / Greeks analysis.
+description_zh: "加密衍生品策略——永续资金费率套利、期货期限结构升贴水交易、期权波动率微笑 / Greeks 分析。"
 category: crypto
 ---
 

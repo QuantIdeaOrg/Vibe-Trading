@@ -2,6 +2,7 @@
 name: data-routing
 category: data-source
 description: Map research needs to gateway-backed tools. The runtime gateway owns source routing, bounded acquisition and caching; preserve credentials and source provenance.
+description_zh: "把研究需求映射到网关支撑的工具上。运行时网关负责数据源路由、有界获取与缓存；保留凭证与数据来源出处。"
 ---
 # Data Routing (Router)
 

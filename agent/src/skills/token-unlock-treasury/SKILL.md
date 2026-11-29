@@ -1,6 +1,7 @@
 ---
 name: token-unlock-treasury
 description: Token unlock schedule analysis and project treasury tracking — vesting cliffs, linear unlocks, team/investor/ecosystem token releases, treasury diversification, and sell pressure forecasting.
+description_zh: "代币解锁日程分析与项目金库追踪——悬崖解锁、线性解锁、团队 / 投资方 / 生态代币释放、金库多元化、抛压预测。"
 category: crypto
 ---
 # Token Unlock & Treasury Analysis

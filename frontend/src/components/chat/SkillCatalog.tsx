@@ -42,7 +42,10 @@ interface Group {
  * "what can this system do" and the second answering "how exactly".
  */
 export function SkillCatalog({ onPick }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Prefer the Chinese blurb when the UI is Chinese. 71 of 89 skills are
+  // English-only, so this is a per-skill fallback rather than a global switch.
+  const preferZh = i18n.language?.toLowerCase().startsWith("zh") ?? false;
   const [skills, setSkills] = useState<SkillInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -176,7 +179,7 @@ export function SkillCatalog({ onPick }: Props) {
                         >
                           <div className="text-sm font-medium text-foreground">{skill.name}</div>
                           <div className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                            {skill.description}
+                            {preferZh && skill.description_zh ? skill.description_zh : skill.description}
                           </div>
                         </button>
                       </li>

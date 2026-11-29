@@ -1,6 +1,7 @@
 ---
 name: correlation-analysis
 description: Correlation and cointegration analysis — co-movement discovery, deep return-correlation analysis, sector clustering, realized correlation, Engle-Granger / Johansen cointegration, half-life, Kalman dynamic hedge ratio, cross-market linkage analysis, and pair-trading signal generation
+description_zh: "相关性与协整分析——联动发现、收益相关性深度分析、行业聚类、已实现相关、Engle-Granger / Johansen 协整检验、半衰期、Kalman 动态对冲比率、跨市场联动，以及配对交易信号生成。"
 category: analysis
 ---
 

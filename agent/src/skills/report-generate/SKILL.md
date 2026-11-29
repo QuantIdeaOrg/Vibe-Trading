@@ -1,6 +1,7 @@
 ---
 name: report-generate
 description: Professional financial research report generation — standard structure (summary / views / main body / risks / recommendation), Markdown formatting standards, rating system, and terminology guide.
+description_zh: "专业金融研究报告生成——标准结构（摘要 / 观点 / 正文 / 风险 / 建议）、Markdown 格式规范、评级体系、术语指南。"
 category: tool
 ---
 

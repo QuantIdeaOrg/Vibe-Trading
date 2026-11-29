@@ -1,6 +1,7 @@
 ---
 name: minute-analysis
 description: Minute-level data analysis and backtesting. Retrieves minute candlesticks through OKX/Tushare/yfinance and can be used both for analysis and as input to the backtest engine.
+description_zh: "分钟级数据分析与回测。通过 OKX / Tushare / yfinance 获取分钟 K 线，既可做分析，也可作为回测引擎输入。"
 category: strategy
 ---
 # Minute-Level Data Analysis and Backtesting

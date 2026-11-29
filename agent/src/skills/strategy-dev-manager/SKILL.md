@@ -1,6 +1,7 @@
 ---
 name: strategy-dev-manager
 description: "Strategy Development Manager: convert academic papers and research reports into validated factors and strategies with automated backtesting, persistent storage, and decay monitoring."
+description_zh: "策略开发管理：把学术论文与研究报告转化为经过验证的因子与策略，含自动回测、持久化存储与衰减监控。"
 category: research
 ---
 

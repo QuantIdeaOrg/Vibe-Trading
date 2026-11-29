@@ -1,6 +1,7 @@
 ---
 name: yfinance
 description: yfinance global market data interface — retrieve OHLCV and research data for US, HK, and Canadian stocks, ETFs, and indices via Yahoo Finance. Free, no API key required.
+description_zh: "yfinance 全球行情接口——通过 Yahoo Finance 获取美股、港股、加拿大股票、ETF 与指数的 OHLCV 及研究数据。免费、无需 API key。"
 category: data-source
 ---
 # yfinance

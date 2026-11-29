@@ -1,6 +1,7 @@
 ---
 name: hedging-strategy
 description: Hedging strategy design (beta hedge / option protection / tail risk / cross-asset hedging), including hedge-ratio calculation and cost evaluation.
+description_zh: "对冲策略设计（beta 对冲 / 期权保护 / 尾部风险 / 跨资产对冲），含对冲比率计算与成本评估。"
 category: asset-class
 ---
 # Hedging Strategy Design

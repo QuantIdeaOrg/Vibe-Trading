@@ -1,6 +1,7 @@
 ---
 name: fundamental-filter
 description: Fundamental factor screening — filter stocks by PE/PB/ROE, financial statement fields, and other metrics for value or growth selection. Supports A-shares (via tushare extra_fields or fundamental_fields) and HK/US stocks (via yfinance Ticker info).
+description_zh: "基本面因子筛选——按 PE/PB/ROE、财报字段等指标筛选股票，用于价值或成长选股。支持 A 股（通过 tushare extra_fields 或 fundamental_fields）与港美股（通过 yfinance Ticker info）。"
 category: flow
 ---
 # Fundamental Factor Screening

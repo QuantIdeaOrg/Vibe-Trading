@@ -1,6 +1,7 @@
 ---
 name: earnings-revision
 description: Earnings estimate revisions, guidance analysis, and post-earnings drift (PEAD) — track analyst consensus changes, earnings surprise patterns, and management guidance shifts for US/HK equities.
+description_zh: "盈利预测修正、指引分析与财报后漂移（PEAD）——跟踪分析师一致预期变化、盈利超预期模式、管理层指引变动，覆盖美股与港股。"
 category: analysis
 ---
 # Earnings Revision & Guidance Analysis

@@ -1,6 +1,7 @@
 ---
 name: factor-research
 description: Factor research framework with IC/IR analysis, quantile backtesting, and factor combination. Suitable for cross-sectional factor evaluation across multiple instruments.
+description_zh: "因子研究框架：IC/IR 分析、分位回测、因子组合。适用于多标的截面因子评估。"
 category: analysis
 ---
 

@@ -1,6 +1,7 @@
 ---
 name: multi-factor
 description: Multi-factor cross-sectional stock ranking. Combines factor standardization, equal-weight or IC-weighted scoring, and TopN portfolio construction. Suitable for multi-instrument portfolio strategies.
+description_zh: "多因子截面选股。组合因子标准化、等权或 IC 加权打分、TopN 组合构建。适用于多标的组合策略。"
 category: strategy
 ---
 # Multi-Factor Cross-Sectional Stock Ranking

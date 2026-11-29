@@ -1,6 +1,7 @@
 ---
 name: performance-attribution
 description: Performance attribution analysis — Brinson sector/stock-selection attribution, factor alpha/beta decomposition, market-timing evaluation, and benchmark comparison framework.
+description_zh: "业绩归因分析——Brinson 行业 / 选股归因、因子 alpha/beta 分解、择时能力评估、基准比较框架。"
 category: analysis
 ---
 

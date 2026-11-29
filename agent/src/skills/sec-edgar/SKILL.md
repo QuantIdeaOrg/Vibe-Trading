@@ -1,6 +1,7 @@
 ---
 name: sec-edgar
 description: U.S. SEC EDGAR fetch interface — resolve a ticker to its CIK, list recent filings (10-K / 10-Q / 8-K and friends) with primary-document URLs, and pull XBRL companyfacts financial series. Free, no API key; rate-limited by IP so every request is throttled and carries a contact User-Agent. United States only.
+description_zh: "美国 SEC EDGAR 抓取接口——把 ticker 解析为 CIK、列出近期文件（10-K / 10-Q / 8-K 等）及主文档 URL、拉取 XBRL companyfacts 财务序列。免费、无需 API key；按 IP 限流，所以每次请求都节流并携带联系用 User-Agent。仅限美国。"
 category: data-source
 ---
 # SEC EDGAR

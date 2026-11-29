@@ -1,6 +1,7 @@
 ---
 name: volatility
 description: Volatility strategy. Trades mean reversion based on percentile ranking of historical volatility (HV). Suitable for any OHLCV data.
+description_zh: "波动率策略。基于历史波动率（HV）分位排名做均值回归。适用于任意 OHLCV 数据。"
 category: strategy
 ---
 # Volatility Strategy

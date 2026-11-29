@@ -1,6 +1,7 @@
 ---
 name: okx-market
 description: OKX cryptocurrency market data interface. Uses the OKX V5 REST API to retrieve spot, derivatives, index, and other crypto market data, including real-time prices, candlesticks, funding rates, open interest, and more. No authentication required, free to use.
+description_zh: "OKX 加密货币行情接口。用 OKX V5 REST API 获取现货、衍生品、指数等加密行情，含实时价格、K 线、资金费率、持仓量等。无需鉴权，免费使用。"
 category: data-source
 ---
 # OKX Market

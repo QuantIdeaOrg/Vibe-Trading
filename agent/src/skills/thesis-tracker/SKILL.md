@@ -2,6 +2,7 @@
 name: thesis-tracker
 category: strategy
 description: "Buy-side discipline system. For each holding, maintain a written investment thesis — core thesis in 5 sentences, falsifiable assumptions, red lines, valuation anchors — and re-check it each quarter against new earnings/events. Scores thesis health 1-10 from assumption breakage and red-line triggers, and recommends hold / add / trim / exit. Use it right after buying a stock (to write the thesis) and every earnings season (to check it). Bridges the research→buy→monitor gap that most investors skip."
+description_zh: "买方纪律系统。对每个持仓维护一份书面投资逻辑——5 句话讲清核心逻辑、可证伪的假设、红线、估值锚——每季度对照新财报与事件复核。按假设破损与红线触发打分 1-10，给出持有 / 加仓 / 减仓 / 退出建议。买入后立即用（写逻辑），每个财报季用（查逻辑）。填补多数投资者跳过的「研究 → 买入 → 跟踪」缺口。"
 ---
 
 # Investment Thesis Tracker: Post-Buy Discipline

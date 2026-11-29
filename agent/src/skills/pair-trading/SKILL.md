@@ -1,6 +1,7 @@
 ---
 name: pair-trading
 description: Pair trading strategy. Trades mean reversion using the spread/ratio Z-score of two correlated instruments. Requires at least two instruments.
+description_zh: "配对交易策略。用两个相关标的的价差 / 比值 Z 分数做均值回归。至少需要两个标的。"
 category: strategy
 ---
 # Pair Trading Strategy

@@ -1,6 +1,7 @@
 ---
 name: options-advanced
 description: "Advanced options strategies: volatility-surface modeling (SABR / Local Vol), dynamic Greeks rebalancing, calendar spreads, volatility arbitrage and skew trading, and option market-making basics."
+description_zh: "进阶期权策略：波动率曲面建模（SABR / Local Vol）、动态 Greeks 再平衡、日历价差、波动率套利与偏斜交易，以及期权做市基础。"
 category: asset-class
 ---
 

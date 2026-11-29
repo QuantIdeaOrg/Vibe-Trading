@@ -1,6 +1,7 @@
 ---
 name: seasonal
 description: Seasonal/calendar-effect strategy. Generates trading signals from time-based patterns such as month-of-year effects and day-of-week effects. Suitable for any OHLCV data.
+description_zh: "季节性 / 日历效应策略。由月份效应、星期效应等时间模式产生信号。适用于任意 OHLCV 数据。"
 category: strategy
 ---
 # Seasonal / Calendar Effect Strategy

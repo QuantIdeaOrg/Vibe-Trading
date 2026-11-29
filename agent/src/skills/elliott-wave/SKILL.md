@@ -1,6 +1,7 @@
 ---
 name: elliott-wave
 description: Elliott Wave Theory signal engine. Detects swing points through Zigzag, matches 5-wave impulse and 3-wave corrective structures, validates them with Fibonacci wave relationships, and generates trend-top / correction-complete signals. Pure in-house pandas implementation.
+description_zh: "艾略特波浪理论信号引擎。通过 Zigzag 识别摆动点，匹配 5 浪推动与 3 浪调整结构，用斐波那契浪间关系验证，产出趋势见顶 / 调整结束信号。纯自研 pandas 实现。"
 category: strategy
 ---
 # Elliott Wave Theory

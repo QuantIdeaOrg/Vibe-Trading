@@ -1,6 +1,7 @@
 ---
 name: options-payoff
 description: "Option P&L analysis methodology: payoff diagrams, breakeven calculation, multi-leg strategy visualization, and Greeks-based scenario analysis."
+description_zh: "期权盈亏分析方法：损益图、盈亏平衡点计算、多腿策略可视化、基于 Greeks 的情景分析。"
 category: asset-class
 ---
 

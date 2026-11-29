@@ -1,6 +1,7 @@
 ---
 name: dividend-analysis
 description: Dividend stock analysis for income, dividend-growth, and shareholder-return strategies, including yield quality, payout sustainability, ex-dividend mechanics, and yield-trap checks.
+description_zh: "红利股分析，用于收益型、红利增长与股东回报策略，涵盖股息质量、派息可持续性、除权机制、股息陷阱排查。"
 category: analysis
 ---
 

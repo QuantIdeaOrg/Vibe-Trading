@@ -2,6 +2,7 @@
 name: research-discipline
 category: analysis
 description: "A short self-bias checklist to run at the START of any investment research task (stock screen / sector study / company deep-dive). Four biases that systematically warp AI research — leader-bias (only big caps), English-bias (miss JP/KR/TW players), narrative-bias (chase concept labels), confirmation-bias (only bullish evidence) — plus recency-bias. Load this first, then research with the corrections in mind. Not a workflow, just a 60-second attitude reset that materially improves coverage and honesty."
+description_zh: "一份自检清单，在任何投资研究任务**开始时**运行（选股 / 行业研究 / 公司深度）。四个系统性扭曲 AI 研究的偏差——龙头偏差（只看大盘股）、英语偏差（漏掉日韩台公司）、叙事偏差（追逐概念标签）、确认偏差（只看利好证据），外加近因偏差。先加载它，再带着这些修正去做研究。不是工作流，只是 60 秒的态度重置，但能实质改善覆盖面与诚实度。"
 ---
 
 # AI Research Bias Self-Check

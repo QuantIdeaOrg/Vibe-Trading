@@ -1,6 +1,7 @@
 ---
 name: global-macro
 description: Global macro analysis framework (central bank policy transmission / FX forecasting / geopolitical risk / capital flows), used to build macro factor signals that drive cross-asset allocation.
+description_zh: "全球宏观分析框架（央行政策传导 / 汇率预测 / 地缘风险 / 资本流动），用于构建驱动跨资产配置的宏观因子信号。"
 category: analysis
 ---
 # Global Macro Analysis

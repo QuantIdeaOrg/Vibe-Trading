@@ -1,6 +1,7 @@
 ---
 name: asset-allocation
 description: Asset allocation theory and optimizer usage — MPT / Black-Litterman / risk budgeting / all-weather strategy, including guides for 5 optimizers and rebalancing rules.
+description_zh: "资产配置理论与优化器用法——MPT / Black-Litterman / 风险预算 / 全天候策略，含 5 个优化器的使用指南与再平衡规则。"
 category: asset-class
 ---
 

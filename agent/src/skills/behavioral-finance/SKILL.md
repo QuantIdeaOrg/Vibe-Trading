@@ -1,6 +1,7 @@
 ---
 name: behavioral-finance
 description: "Behavioral finance applications: theories of overreaction and underreaction, behavioral explanations for momentum and reversal, investor sentiment cycles, cognitive-bias checklists, and debiasing quantitative strategies."
+description_zh: "行为金融应用：过度反应与反应不足理论、动量与反转的行为学解释、投资者情绪周期、认知偏差清单，以及量化策略的去偏方法。"
 category: analysis
 ---
 
