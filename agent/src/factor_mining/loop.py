@@ -261,6 +261,32 @@ def _feedback_block(trace: Trace, detail_limit: int = 6) -> str:
     return "\n".join(lines)
 
 
+def _compose_objective(objective: str, theme: str | None, exclude: list[str] | None) -> str:
+    """Turn structured steering into the single string the propose prompt takes.
+
+    The prompt has one free-text slot, but callers have three kinds of intent:
+    a free-form steer, a theme to focus on, and themes to avoid. Composing here
+    keeps the prompt unchanged and lets a conversational caller pass structure
+    instead of writing English.
+
+    Args:
+        objective: Free-form steer, may be empty.
+        theme: Theme to focus on, or None.
+        exclude: Themes to avoid, or None.
+
+    Returns:
+        A single sentence-joined instruction, empty when nothing was given.
+    """
+    parts = []
+    if objective.strip():
+        parts.append(objective.strip())
+    if theme:
+        parts.append(f"Focus on the {theme} theme.")
+    if exclude:
+        parts.append(f"Do not propose these themes: {', '.join(exclude)}.")
+    return " ".join(parts)
+
+
 def _propose(llm: _LLM, registry: Any, trace: Trace, count: int, objective: str) -> list[dict]:
     """Ask the model for ``count`` hypotheses.
 
@@ -763,6 +789,8 @@ def run_mining(
     candidates: int = 3,
     period: str | None = None,
     objective: str = "",
+    theme: str | None = None,
+    exclude_themes: list[str] | None = None,
     output_dir: Path | None = None,
     model: str | None = None,
     max_calls: int = 60,
@@ -779,7 +807,10 @@ def run_mining(
         rounds: Number of propose/evaluate passes.
         candidates: Hypotheses per round.
         period: ``start/end``; defaults to 2025-01-02 through today.
-        objective: Extra steer passed to the propose prompt.
+        objective: Extra free-form steer passed to the propose prompt.
+        theme: Theme to focus the run on, e.g. ``volatility``. Without it the
+            model picks, and it favours whichever namespace lists more fields.
+        exclude_themes: Themes the proposals must avoid.
         output_dir: Where to write the zoo and trace. Required.
         model: Model override; provider default when omitted.
         max_calls: Hard cap on model calls, checked between rounds.
@@ -816,8 +847,9 @@ def run_mining(
     # Loaded once for the whole run. Both refinement and combination score raw
     # value frames, which run_bench does not expose.
     panel_bundle = _load_panel(universe, period, horizon) if (refine or combine) else None
-    # Carries a reflect diagnosis into the next round's propose call.
-    pending_objective = objective
+    # Carries a reflect diagnosis into the next round's propose call. The initial
+    # value folds the caller's structured steering into the same free-text slot.
+    pending_objective = _compose_objective(objective, theme, exclude_themes)
 
     for index in range(1, rounds + 1):
         round_ = Round(index=index)

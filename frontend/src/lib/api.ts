@@ -584,7 +584,13 @@ export interface SaveResearchArtifactRequest {
   run_id?: string;
 }
 
-export type LabAction = "cost_sensitivity" | "walk_forward" | "factor_audit" | "replay";
+export type LabAction =
+  | "cost_sensitivity"
+  | "walk_forward"
+  | "factor_audit"
+  | "replay"
+  /** Reachable from the agent conversation today; the lab page form comes later. */
+  | "factor_mining";
 
 /**
  * One installed skill.

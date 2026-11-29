@@ -74,9 +74,33 @@ class ReplayRequest(RequestModel):
     trace_dir: str | None = Field(default=None, max_length=4096)
 
 
+class MiningRequest(RequestModel):
+    """Request for a factor-mining run.
+
+    ``rounds`` is capped at 5 through the tool rather than here: this model also
+    serves the CLI, which can afford a longer run. Conversational callers should
+    stay at one round, and the tool description says so — ``service.run`` is
+    synchronous, so a five-round run would block the conversation for minutes.
+    """
+
+    universe: str = Field(default="csi300", max_length=32)
+    rounds: int = Field(default=1, ge=1, le=20)
+    candidates: int = Field(default=2, ge=1, le=8)
+    horizon: int = Field(default=5, ge=1, le=60)
+    theme: str | None = Field(default=None, max_length=32)
+    exclude_themes: list[str] = Field(default_factory=list, max_length=11)
+    objective: str = Field(default="", max_length=500)
+    # Accepted and ignored. Mining does not read an existing run, but every other
+    # research_lab action takes `run_dir`, and a model that has the current run
+    # directory in context passes it here too. With `extra="forbid"` that single
+    # stray field rejected the whole request before any work started.
+    run_dir: str | None = Field(default=None, max_length=4096)
+
+
 REQUEST_MODELS = {
     "cost_sensitivity": CostRequest,
     "walk_forward": WalkForwardRequest,
     "factor_audit": AuditRequest,
     "replay": ReplayRequest,
+    "factor_mining": MiningRequest,
 }

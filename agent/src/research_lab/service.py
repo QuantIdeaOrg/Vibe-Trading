@@ -170,6 +170,22 @@ def execute_job(identifier: str) -> dict:
             from src.factors.audit import audit_factors
 
             result = audit_factors(request.alpha_ids)
+        elif action == "factor_mining":
+            from src.factor_mining.loop import run_mining
+
+            # Artifacts land inside the job directory, so a mining run is
+            # inspectable through the same job/report envelope as every other
+            # action rather than scattered under a home directory.
+            result = run_mining(
+                universe=request.universe,
+                rounds=request.rounds,
+                candidates=request.candidates,
+                horizon=request.horizon,
+                theme=request.theme,
+                exclude_themes=request.exclude_themes,
+                objective=request.objective,
+                output_dir=root / "mining",
+            )
         else:
             from evals.harness.suite import replay_run
 
