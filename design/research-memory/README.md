@@ -31,8 +31,8 @@ theme: volatility                      11 个值，太粗，不构成记录
 | 文件 | 内容 |
 |---|---|
 | `01-requirement-analysis.md` | 问题、两类来源、需求分解、现状差距、未决问题 |
-| （待写）`02-data-model.md` | artifact 字段扩展、mechanism 库 schema |
-| （待写）`03-retrieval.md` | 相关性筛选、prompt 预算实测 |
+| `02-mechanism-library-sample.md` | volatility 主题的 6 条机制样例，由现有 15 条 artifact 归并 |
+| `03-knowledge-base-design.md` | 知识单元 schema、两条写入路径、检索、状态演化、时效衰减 |
 
 ## 三个已定的判断
 
