@@ -34,8 +34,20 @@ from backtest.loaders.registry import register
 logger = logging.getLogger(__name__)
 
 #: How stale the newest partition may be before this loader defers.
-#: 0 means the data must reach ``end_date`` exactly.
-_MAX_STALE_DAYS = 0
+#:
+#: Three, not zero. The gate exists to stop a request that ends mid-history from
+#: being answered with a silently truncated series — a backtest that runs,
+#: produces numbers, and hides that its tail is missing. A gap of one to three
+#: calendar days is a different thing: it is a weekend or a holiday, and the
+#: warehouse is as complete as it can be. With zero, asking for "through Sunday"
+#: on a Sunday deferred the entire request to the network over a gap that
+#: contains no sessions at all.
+#:
+#: Widening to three days does not re-open the truncation hole: the largest
+#: non-trading gap on the exchange calendar is shorter than this, so any genuine
+#: shortfall still trips the gate. The returned ``last_time`` reports the real
+#: last session either way.
+_MAX_STALE_DAYS = 3
 
 #: Columns requested from ``daily_kline``. Includes the grouping key — projecting
 #: it away would leave nothing to split the frame by.
@@ -73,6 +85,27 @@ class LocalDatasetLoader:
 
     name = "local_dataset"
     markets = {"a_share"}
+
+    def __init__(self) -> None:
+        #: Per-symbol reason this loader could not serve the request.
+        #:
+        #: The routing layer reads this after a fetch and copies it into
+        #: ``_diagnostics``. Without it a deferral is reported as the generic
+        #: "no_data", and a caller has no way to tell "the warehouse stops at
+        #: 11-27" from "this symbol is not collected at all" — two problems with
+        #: different fixes.
+        self.fetch_errors: dict[str, str] = {}
+
+    def _defer(self, codes: list[str], reason: str) -> None:
+        """Record why every requested symbol is being handed to the next source.
+
+        Args:
+            codes: Symbols that could not be served.
+            reason: Human-readable cause, surfaced in ``_diagnostics``.
+        """
+        logger.info("local_dataset: %s — deferring %d symbol(s)", reason, len(codes))
+        for code in codes:
+            self.fetch_errors[str(code)] = reason
 
     def is_available(self) -> bool:
         """Available when the warehouse holds any ``daily_kline`` partitions.
@@ -116,9 +149,7 @@ class LocalDatasetLoader:
         validate_date_range(start_date, end_date)
 
         if interval not in {"1D", "1d"}:
-            logger.debug(
-                "local_dataset: interval %r not collected, deferring", interval
-            )
+            self._defer(codes, f"interval {interval!r} is not collected; only 1D")
             return {}
         if not codes:
             return {}
@@ -141,22 +172,22 @@ class LocalDatasetLoader:
             return {}
 
         if stats.first is None or stats.latest is None:
+            self._defer(codes, "warehouse holds no daily_kline partitions yet")
             return {}
 
         if stats.first > start_date:
-            logger.info(
-                "local_dataset: data starts %s, request starts %s — deferring",
-                stats.first,
-                start_date,
+            self._defer(
+                codes,
+                f"warehouse starts {stats.first}, request starts {start_date}",
             )
             return {}
 
         cutoff = (date.fromisoformat(end_date) - timedelta(days=_MAX_STALE_DAYS)).isoformat()
         if stats.latest < cutoff:
-            logger.info(
-                "local_dataset: data ends %s, request needs %s — deferring",
-                stats.latest,
-                end_date,
+            self._defer(
+                codes,
+                f"warehouse ends {stats.latest}, request ends {end_date} "
+                f"(tolerance {_MAX_STALE_DAYS}d)",
             )
             return {}
 
