@@ -40,6 +40,8 @@ MECHANISMS = [
         "reference": "Ang, Hodrick, Xing, Zhang (2006), Journal of Finance",
         "data": "available",
         "status": "refuted",
+        "next_step": "不要重试。符号稳定且幅度比门槛低 40%，本 universe 上改窗口不会改变结论。"
+                     "若要继续，换 universe（csi500）而非换参数。",
         "evidence": ["idio_vol_20d_rank IC -0.0345", "idio_vol_abn_turnover_60d IC -0.0065"],
     },
     {
@@ -51,6 +53,8 @@ MECHANISMS = [
         "reference": "无单一出处；等价于短期反转的波动率版本",
         "data": "available",
         "status": "refuted",
+        "next_step": "比率形式已穷尽（6 次、5 个窗口、2 个方向），不要再试窗口变体。"
+                     "若认为波动率仍有信息，改用绝对水平或分位数，不要用相对基线。",
         "evidence": [
             "rv_shock_20_120 IC -0.0046",
             "rv_ratio_5_60 IC -0.0182",
@@ -71,6 +75,8 @@ MECHANISMS = [
         "reference": "Baltussen, Van Bekkum, Van der Grient (2018), JFQA",
         "data": "available",
         "status": "refuted",
+        "next_step": "符号一致但幅度不足，可能是样本期问题而非机制问题。"
+                     "在 csi500 或更长样本（2020-2026）上重测一次，仍不达标则封存。",
         "evidence": ["vol_of_vol_5d_60d IC -0.0208", "vol_of_vol_20_60 IC -0.0181"],
         "note": "两次测试符号一致（均为负），但幅度远低于可交易阈值。",
     },
@@ -83,6 +89,8 @@ MECHANISMS = [
         "reference": "Ang, Chen, Xing (2006), RFS（下行风险溢价）",
         "data": "available",
         "status": "inconclusive",
+        "next_step": "唯一值得再试的机制。扩到 csi500 + 2020-2026（约 1400 日），"
+                     "**保持 20d 窗口不变**——换窗口会让结论无法比较。",
         "evidence": ["downside_semidev_20d IC +0.0232", "semivol_gap_60d IC +0.0218"],
         "note": "两次测试都是本批里 IC 绝对值最大的（+0.023），且符号一致。"
                 "但 |IC| 仍在 0.025 门槛之下，样本 90 余个交易日的置信区间跨零。"
@@ -97,6 +105,8 @@ MECHANISMS = [
         "reference": "Lou, Polk, Skouras (2019), JFE（隔夜收益与动量）",
         "data": "available",
         "status": "refuted",
+        "next_step": "**先读原文**。论文研究隔夜收益，我们测的是隔夜方差——这个 refuted 可能是转译错误，"
+                     "不是机制错误。用隔夜收益重新构造一次，再判。",
         "evidence": ["on_id_vol_ratio_20d IC -0.0114", "overnight_var_share_20d IC -0.0122"],
         "note": "两次测试符号一致但幅度小。原论文的结论建立在隔夜**收益**而非隔夜**方差**上，"
                 "这个机制可能被错误地转译了——值得重新读原文再提一次。",
@@ -110,6 +120,8 @@ MECHANISMS = [
         "reference": "Parkinson (1980); Andersen, Bollerslev, Diebold, Labys (2003)",
         "data": "available",
         "status": "refuted",
+        "next_step": "两条文献讲的都是波动率**估计效率**，不是收益预测。"
+                     "这个方向可能从前提上就不成立，封存；若要用区间信息，改去 beta 侧（波动率预测）。",
         "evidence": ["parkinson_range_to_close_var_20d IC -0.0039"],
         "note": "单次测试，IC 接近零。原文献讨论的是**波动率估计效率**，不是收益预测；"
                 "把估计量差异当作信号使用，转换本身可能就不成立。",

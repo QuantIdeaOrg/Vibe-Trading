@@ -50,6 +50,9 @@ class Mechanism:
     proxy: str                       # 怎么测
     reference: str | None            # 文献出处
 
+    # 下一步（refuted 也必须有）
+    next_step: str                   # 此路不通时，旁边哪条路
+
     # 证据
     revisions: list[Revision]        # 每条带自己的 Scope
 
@@ -117,23 +120,27 @@ mechanism_id ∈ existing_ids ∪ {"unclassified"}
 
 ## 4. 检索：三种场景，一套索引
 
-### 场景 1 · 挖矿前（避免重复）
+### 场景 1 · 挖矿前（避坑 + 指路）
 
 ```python
 def for_mining(theme: str, scope: Scope, tags: tuple[str, ...], k: int = 5) -> list[Mechanism]:
 ```
 
-过滤顺序，便宜的先做：
+**不是单一排序，是固定配比**：
 
 ```python
-rows = index.by_theme(theme)                                  # 1. 主题滤，11 个值
-rows = [m for m in rows if m.status_for(scope) != "untested"] # 2. 作用域滤
-rows.sort(key=lambda m: (m.status_for(scope) != "refuted",     # 3. refuted 优先
-                         -tag_overlap(m, tags)))
-return rows[:k]
+def for_mining(theme, scope, tags, k=5):
+    rows = index.by_theme(theme)
+
+    verified = [m for m in rows if m.status_for(scope) == "verified"]
+    open_    = [m for m in rows if m.status_for(scope) in {"inconclusive", "untested"}]
+    refuted  = [m for m in rows if m.status_for(scope) == "refuted"]
+
+    # 2 条可用/接近可用，1 条未试，2 条避坑 —— 前三条在给方向
+    return (verified[:2] + open_[:1] + refuted[:2])[:k]
 ```
 
-**为什么 `refuted` 排前面**：告诉模型「这个别试」比「这个没试过」更有价值——后者是信息，前者是节省。
+**为什么不是「refuted 优先」**：5 条全给 refuted，模型知道了不能走哪，**但不知道能走哪**。缩小搜索空间是必要的，不充分。
 
 ### 场景 2 · 假设卡住时（找相似）
 
@@ -147,20 +154,37 @@ def similar(claim_text: str, k: int = 3) -> list[Mechanism]:
 
 与场景 2 相同，只是不限定主题。
 
-### 渲染：只给结论，不给全文
+### 渲染：两段，只给结论
 
 ```
-Known on csi300 / 5d / 2024-2026:
-- ivol_puzzle         refuted       3 tests, best IC -0.0345 (88 sessions)
-- vol_shock_baseline  refuted       6 tests, IC -0.018~+0.015, signs unstable
-- downside_asymmetry  inconclusive  2 tests, IC +0.023, sample too short
-- overnight_intraday  refuted       2 tests, IC -0.011
-- range_vs_close      refuted       1 test,  IC -0.004
+Avoid (tested, did not work):
+- ivol_puzzle         [refuted] 3 tests, best IC -0.0345
+                                → do not retry; the sign is stable and the
+                                  magnitude is 40% below threshold
+- vol_shock_baseline  [refuted] 6 tests, signs unstable across 5 windows
+                                → ratio variants exhausted; if you continue,
+                                  use volatility LEVEL, not a ratio
+
+Pursue (evidence points somewhere):
+- downside_asymmetry  [inconclusive] IC +0.023 twice, 90d too short
+                                → extend to csi500 + 2020-2026, keep 20d
+                                  window; do not change windows
+- overnight returns   [literature, unverified] Lou-Polk-Skouras (2019)
+                                → we tested overnight VARIANCE; the paper is
+                                  about overnight RETURN — retry as returns
 ```
 
-**5 行约 70 tokens。**
+**约 110 tokens。** 比单段多 40，但多出来的部分正是「该往哪走」。
 
-这是知识库能否「每次都进 prompt」的关键——**如果一条机制要 200 tokens，5 条就是 1000，那就只能偶尔带，等于不带。**
+### 配比与预算的取舍
+
+| 配比 | tokens | 效果 |
+|---|---|---|
+| 5 条全 refuted | ~70 | 知道避开什么，不知道去哪 |
+| **2 + 1 + 2** | **~110** | **知道两边** |
+| 5 条全详情 | ~350 | 超预算，只能偶尔带，等于不带 |
+
+**110 tokens 是可接受的每轮成本上限**——它大约是 propose system prompt 的三分之一。
 
 ## 5. 状态演化：最难的部分
 
@@ -202,9 +226,97 @@ def recompute(mechanism: Mechanism, scope: Scope) -> str:
 这条规则来自实际教训——`downside_asymmetry` 两次都测出 IC +0.023、90 个交易日。
 判 `refuted` 会让系统永不再试，判 `verified` 是自欺。**样本太短，只能 `inconclusive`。**
 
-## 6. 这个知识库特有的两个问题
+## 6. 正向指引：拒绝之外还需要指路
 
-### 6.1 时效衰减
+只回答「不要什么」是不够的。
+
+```
+20 条全 refuted → 检索告诉模型「这 5 个方向别试」
+                → 模型知道避开 5 条路
+                → 但剩下的路怎么走，它仍然随机
+```
+
+**缩小搜索空间是必要的，不充分。** 一个只会说「不」的知识库，模型在剩余空间里仍然靠猜。
+
+### 6.1 三个来源，关键在于失败也含信息
+
+**① 从失败里提取边界**
+
+```
+vol_shock_baseline  refuted  6 次测试，5 个窗口，符号跳变
+```
+
+表面结论是「不成立」，实际信息更多：
+
+> 这个机制对窗口选择极度敏感，说明它不是一个稳定信号，**但波动率本身未必无效——可能错在用「比率」，而不是用「水平」。**
+
+**指引**：换变量，不是换窗口。
+
+**② 从「接近成功」里提取**
+
+```
+downside_asymmetry  IC +0.0232 / +0.0218   两次，90 个交易日
+```
+
+现有门槛是 `ic_mean > 0.02`。**它过了 0.02，只是 t 值不够**。
+
+**这已经是本批最好的信号**，但设计里它和 IC -0.0345 的机制躺在同一档。
+
+**指引**：扩样本，而不是换方向。
+
+**③ 从文献里提取（现在完全没有入口）**
+
+`overnight_intraday_decomp` 和 `range_vs_close` 都被 refuted，但写样例时发现：
+
+```
+Lou, Polk, Skouras (2019) 讲的是隔夜「收益」，我们用了隔夜「方差」
+Parkinson (1980) 讲的是波动率「估计效率」，我们当预测信号用了
+```
+
+**这两条不是「机制无效」，是「转译错了」。**
+
+**这是最值钱的指引**——`verified` 的机制靠实测得到，而「原文说什么、我们错在哪」只能靠人工研究。
+
+### 6.2 因此 `next_step` 不是可选字段
+
+```python
+{
+    "id": "downside_asymmetry",
+    "status": "inconclusive",
+    "next_step": "扩到 csi500 + 2020-2026（约 1400 日），保持 20d 窗口不变",
+}
+```
+
+```python
+{
+    "id": "vol_shock_vs_baseline",
+    "status": "refuted",
+    "next_step": "窗口变体已穷尽，不要再试比率形式；若要继续，改用波动率绝对水平",
+}
+```
+
+**refuted 的机制有了 `next_step`，就从「死胡同」变成「此路不通，但旁边有路」。**
+
+**校验要求**：`status == "refuted"` 时 `next_step` 必填，且**不得是模板话**。写「再想想别的」等于没写——它必须指出**具体换什么变量、换样本、还是承认需要原文**。
+
+### 6.3 现实的限制
+
+补完之后，「Pursue」段的实际内容取决于有多少条非 refuted：
+
+| 来源 | 现在有几条 |
+|---|---|
+| `verified` | **0** |
+| `inconclusive` | **1**（`downside_asymmetry`） |
+| 文献未验证 | **0**（入口还没有） |
+| 带 `next_step` 的 refuted | **0**（字段刚加） |
+
+**所以 `next_step` 是把「失败」转成「方向」的唯一途径**，在 `verified` 出现之前，`Pursue` 段几乎完全由它撑起。
+
+而「文献未验证」那部分**必须等人工入口做出来才有内容**，它现在是空的。
+
+## 7. 这个知识库特有的两个问题
+
+### 7.1 时效衰减
 
 一般知识库的结论不会过期，**这个会**：
 
@@ -221,7 +333,7 @@ ivol_puzzle [refuted]  csi300 / 5d / 2024-01 ~ 2026-11
 
 进一步可以做：每条结论记「最后一次验证距今多久」，超期标 `stale`，挖矿时提示「这个结论可能过时」。
 
-### 6.2 冲突检测
+### 7.2 冲突检测
 
 同一机制在不同 scope 下结论相反是**正常的**，但必须显式：
 
@@ -233,7 +345,7 @@ ivol_puzzle
 
 **如果同一 scope 下同时出现 `verified` 和 `refuted` 且样本量相当，那是数据问题或代码问题**，应该告警，而不是静默选一个。
 
-## 7. 与现状的差距
+## 8. 与现状的差距
 
 | 组件 | 现在 | 需要 |
 |---|---|---|
@@ -244,7 +356,7 @@ ivol_puzzle
 | 人工入口 | 无 | CLI + 三条校验 |
 | 检索 | 无 | 三级过滤 + 70 token 渲染 |
 
-## 8. 优先级判断
+## 9. 优先级判断
 
 **这个知识库的价值不在于「记住」，在于「能说不要」。**
 
