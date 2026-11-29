@@ -33,7 +33,8 @@ theme: volatility                      11 个值，太粗，不构成记录
 | `01-requirement-analysis.md` | 问题、两类来源、需求分解、现状差距、未决问题 |
 | `02-mechanism-library-sample.md` | volatility 主题的 6 条机制样例，由现有 15 条 artifact 归并 |
 | `03-knowledge-base-design.md` | 知识单元 schema、两条写入路径、检索、状态演化、时效衰减 |
-| `04-prior-art.md` | 先行工作调研：X-ALPHA / FactorMiner / QuantaAlpha 对照，四个待补机制 |
+| `04-prior-art.md` | 先行工作调研：X-ALPHA / FactorMiner / QuantaAlpha 对照，代码层与 LLM 级去重 |
+| `05-implementation-plan.md` | 七个阶段的实施计划：改哪里、改多少、怎么验收、四个待审查决定 |
 
 ## 三个已定的判断
 
