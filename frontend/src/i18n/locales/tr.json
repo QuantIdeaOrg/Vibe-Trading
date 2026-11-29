@@ -434,6 +434,8 @@
     "quickActions": "Hızlı işlemler",
     "browseAllExamples": "Tüm örnekleri görüntüle",
     "featured": "Öne çıkan örnekler",
+    "actions": { "title": "Actions" },
+    "knowledge": { "title": "Knowledge" },
     "skills": {
       "title": "What this system can do",
       "searchPlaceholder": "Search capabilities…",
@@ -441,6 +443,7 @@
       "noMatch": "No skill matches \"{{query}}\".",
       "pickPrompt": "Use the {{name}} skill: ",
       "category": {
+        "__actions": "Actions",
         "analysis": "Research and analysis",
         "strategy": "Strategy construction",
         "tool": "Tooling",

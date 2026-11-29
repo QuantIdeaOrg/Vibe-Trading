@@ -607,6 +607,20 @@ export interface SkillInfo {
   description_zh?: string | null;
   category: string;
 }
+
+/**
+ * One executable capability.
+ *
+ * Distinct from `SkillInfo`: a skill is a document the model reads, an action is
+ * a tool it runs. `factor_mining` lives here, which is why it never appeared
+ * when searching the skill list.
+ */
+export interface ActionInfo {
+  name: string;
+  label_zh: string;
+  description: string;
+  has_effects: boolean;
+}
 export interface LabCatalog {
   runs: Array<{ id: string; codes: string[]; start_date: string; end_date: string; has_prices: boolean; has_trace: boolean; parameters: Record<string, string | number | boolean | null> }>;
   cases: Array<{ id: string; scenario: string; prompt: string; checks: string[] }>;
@@ -802,6 +816,8 @@ export interface SoftwareUpdate {
 export const api = {
   /** Installed skill inventory, used by the capability browser on the agent page. */
   listSkills: () => request<SkillInfo[]>("/skills"),
+  /** Executable capabilities, shown alongside skills in the same browser. */
+  listActions: () => request<ActionInfo[]>("/actions"),
   dataScans: () => request<ScanJob[]>("/data/scans"),
   createDataScan: (spec: HistorySpec) => request<ScanJob>("/data/scans", { method: "POST", body: JSON.stringify(spec) }),
   cancelDataScan: (id: string) => request<ScanJob>(`/data/scans/${encodeURIComponent(id)}/cancel`, { method: "POST" }),

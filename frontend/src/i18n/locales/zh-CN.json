@@ -479,6 +479,8 @@
     "quickActions": "快捷操作",
     "browseAllExamples": "浏览全部示例",
     "featured": "精选示例",
+    "actions": { "title": "可执行动作" },
+    "knowledge": { "title": "系统知识" },
     "skills": {
       "title": "系统现有能力",
       "searchPlaceholder": "搜索能力…",
@@ -486,6 +488,7 @@
       "noMatch": "没有匹配「{{query}}」的技能。",
       "pickPrompt": "使用 {{name}} 技能：",
       "category": {
+        "__actions": "可执行动作",
         "analysis": "研究分析",
         "strategy": "策略构建",
         "tool": "工具",

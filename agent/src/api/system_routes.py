@@ -443,6 +443,55 @@ def register_system_routes(
             for s in loader.skills
         ]
 
+    #: Tools worth listing in the capability browser, with a short Chinese label.
+    #:
+    #: Only 40 of the 126 tools have effects, and most of those are machinery the
+    #: agent uses on itself — ``edit_file``, ``remember``, ``compact``, the eToro
+    #: order calls, the skill editors. Listing them would answer "how does the
+    #: agent work" when the panel asks "what can this system do for me". The list
+    #: is kept by hand because that line is a product judgement rather than a
+    #: field on the tool; adding a research capability means adding a row here.
+    _ACTION_LABELS: dict[str, str] = {
+        "factor_mining": "因子挖掘",
+        "alpha_bench": "因子评测",
+        "research_lab": "研究实验",
+        "backtest": "策略回测",
+        "create_hypothesis": "登记研究假设",
+        "generate_backtest_config": "生成回测配置",
+        "run_research_autopilot": "自动驾驶研究",
+        "run_swarm": "多智能体协作",
+        "adapt_strategy": "策略适配",
+        "refresh_strategy_evidence": "刷新策略证据",
+    }
+
+    @app.get("/actions", dependencies=[Depends(require_auth)])
+    async def list_actions():
+        """List the tools a user would look for, with a short label.
+
+        Authenticated for the same reason as ``/skills``: the inventory
+        describes what the agent can execute.
+
+        Returns:
+            One row per known action that is actually registered.
+        """
+        from src.tools import build_registry
+
+        registry = build_registry(include_shell_tools=False)
+        rows = []
+        for name, label in _ACTION_LABELS.items():
+            tool = registry.get(name)
+            if tool is None:
+                continue
+            rows.append(
+                {
+                    "name": name,
+                    "label_zh": label,
+                    "description": tool.description,
+                    "has_effects": not tool.is_readonly,
+                }
+            )
+        return rows
+
     @app.get("/api")
     async def api_info():
         """Service metadata."""
