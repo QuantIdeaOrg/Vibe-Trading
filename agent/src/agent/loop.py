@@ -37,6 +37,7 @@ from src.agent.tuning import (
 )
 
 from src.agent.loop_streaming import TurnStream
+from src.agent import turn_context
 from src.agent.context import ContextBuilder
 from src.agent.tool_loading import prepare_registry, request_definitions
 from src.agent.instrument_identity import IdentityLedger
@@ -394,6 +395,13 @@ class AgentLoop(ToolCallLifecycle):
         Returns:
             Execution result dict.
         """
+        # Recorded for tools that persist a job and need to say what was asked.
+        # Not a tool parameter on purpose: a parameter is filled in by the model,
+        # so it would carry a paraphrase rather than the user's words — and a
+        # record is only worth keeping if it is independent of the model's
+        # interpretation of it.
+        turn_context.set_current_user_message(user_message)
+
         # Preserve cancellation accepted while the first run is queued.  A
         # completed loop may still be reused deliberately, so clear terminal
         # state only after the first run has begun.

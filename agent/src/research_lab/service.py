@@ -13,6 +13,16 @@ from typing import Any
 from src.config.paths import get_runs_dir
 from src.research_lab.execution import constructor_defaults, source_run
 from src.research_lab.models import REQUEST_MODELS
+
+#: Actions that read an existing run and therefore need a resolvable ``run_dir``.
+#:
+#: Checked by action rather than by ``hasattr(request, "run_dir")``. That test
+#: became always-true once MiningRequest grew a ``run_dir`` field to tolerate a
+#: model passing one in, and ``source_run(None)`` raises TypeError — so a mining
+#: job submitted without a run directory failed before doing any work. Whether a
+#: request *has* the field and whether the action *needs* it are different
+#: questions.
+SOURCE_ACTIONS = frozenset({"cost_sensitivity", "walk_forward", "replay"})
 from src.utils.process import pid_is_running
 
 
@@ -47,7 +57,7 @@ def catalog() -> dict:
                     for relative in ("config.json", "code/signal_engine.py", "req.json", "trace.jsonl")
                 ):
                     continue
-                config = json.loads((root / "config.json").read_text()) if (root / "config.json").is_file() else {}
+                config = json.loads((root / "config.json").read_text(encoding="utf-8")) if (root / "config.json").is_file() else {}
                 if not isinstance(config, dict):
                     continue
                 if not config and not (root / "req.json").is_file():
@@ -69,7 +79,7 @@ def catalog() -> dict:
                     and all((root / f"artifacts/ohlcv_{code.removeprefix('local:')}.csv").is_file() for code in codes),
                     "has_trace": (root / "trace.jsonl").is_file(),
                     "parameters": {
-                        **(constructor_defaults(signal.read_text()) if signal.is_file() else {}),
+                        **(constructor_defaults(signal.read_text(encoding="utf-8")) if signal.is_file() else {}),
                         **parameters,
                     },
                 }
@@ -87,8 +97,8 @@ def create_job(action: str, payload: dict[str, Any]) -> dict:
     if action not in REQUEST_MODELS:
         raise ValueError("unknown research action")
     request = REQUEST_MODELS[action].model_validate(payload)
-    if hasattr(request, "run_dir"):
-        root = source_run(request.run_dir)
+    if action in SOURCE_ACTIONS:
+        root = source_run(getattr(request, "run_dir", None))
         if not root.is_dir():
             raise ValueError("source run does not exist")
     identifier = uuid.uuid4().hex
@@ -107,14 +117,166 @@ def create_job(action: str, payload: dict[str, Any]) -> dict:
     return state
 
 
+def _round_index(path: Path) -> int:
+    """Sort key for ``round-N.json``; plain name order would put 10 before 2.
+
+    Args:
+        path: A round file.
+
+    Returns:
+        The numeric round index, or 0 when the name does not parse.
+    """
+    try:
+        return int(path.stem.split("-")[1])
+    except (IndexError, ValueError):
+        return 0
+
+
+def _attach_mining_progress(identifier: str, state: dict[str, Any]) -> None:
+    """Attach per-round progress for a mining job, in place.
+
+    The loop already writes ``round-N.json`` as each round finishes, so the files
+    exist during the run — this reads what is there instead of waiting for
+    ``report.json``. Without it the client sees only the scalar ``progress`` and
+    cannot render a timeline until the job ends, which on a five-round run means
+    fifteen to fifty minutes of a blank panel.
+
+    Args:
+        identifier: Job id.
+        state: Job state to extend.
+    """
+    if state.get("action") != "factor_mining":
+        return
+    mining_dir = job_root(identifier) / "mining"
+    if not mining_dir.is_dir():
+        return
+
+    rounds = []
+    for path in sorted(mining_dir.glob("round-*.json"), key=_round_index):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            # A file caught mid-write is not worth failing the poll over; the
+            # next poll a few seconds later will read it whole.
+            continue
+
+        # Drop the module source before it reaches the client. It is tens of
+        # lines per candidate, the timeline never renders it, and this payload
+        # is re-sent on every poll of a run that may last fifty minutes.
+        for candidate in data.get("candidates") or []:
+            candidate.pop("code", None)
+        rounds.append(data)
+    if rounds:
+        state["rounds"] = rounds
+
+
+def list_jobs(action: str | None = None, limit: int = 20) -> list[dict]:
+    """List recent research jobs, newest first.
+
+    ``catalog`` deliberately skips ``study-*`` directories — it lists backtest
+    runs to feed the four actions that read one. That left the fifth action,
+    factor mining, with no way to be found: a job existed on disk and in the
+    sidebar's page, but the page only ever loaded one if the URL already named
+    it. Starting a run and losing its id meant losing the run.
+
+    Reads only ``study.json``, which is small and written atomically, so this
+    stays cheap even with a few hundred jobs on disk.
+
+    Args:
+        action: Restrict to one action, or None for all.
+        limit: Maximum rows to return.
+
+    Returns:
+        State dicts, newest first. Rounds and results are omitted — the caller
+        fetches those for the job it actually opens.
+    """
+    rows: list[dict[str, Any]] = []
+    runs = get_runs_dir()
+    if not runs.exists():
+        return rows
+
+    for root in runs.iterdir():
+        if not root.is_dir() or not root.name.startswith("study-"):
+            continue
+        study = root / "study.json"
+        if not study.is_file():
+            continue
+        try:
+            state = json.loads(study.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            # A half-written state file is not worth failing the listing over.
+            continue
+        if action and state.get("action") != action:
+            continue
+
+        status = state.get("status")
+        # A pending job whose worker is gone will never start. `get_job` already
+        # rewrites it to failed when read, and the list must agree — otherwise
+        # the newest row looks like it is about to run and the reader waits.
+        if status in {"pending", "running"} and not pid_is_running(state.get("owner_pid")):
+            status = "failed"
+
+        # How far a run actually got, as opposed to how many rounds it asked
+        # for. A list that shows only the request cannot distinguish a job that
+        # finished two rounds from one that died on the first.
+        mining_dir = root / "mining"
+        round_files = (
+            sorted(mining_dir.glob("round-*.json"), key=_round_index)
+            if mining_dir.is_dir()
+            else []
+        )
+
+        # What the run actually asked. Requests alone do not distinguish jobs:
+        # five runs of "csi300, volatility, 2 rounds" are identical on paper and
+        # differ entirely in the hypothesis each one tested. Only the first
+        # round is read — enough for a headline, and one file instead of all.
+        headline = ""
+        factor_ids: list[str] = []
+        if round_files:
+            try:
+                first_round = json.loads(round_files[0].read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                first_round = {}
+            candidates = first_round.get("candidates") or []
+            if candidates:
+                headline = str(candidates[0].get("hypothesis") or "")
+                factor_ids = [
+                    str(candidate.get("factor_id"))
+                    for candidate in candidates
+                    if candidate.get("factor_id")
+                ]
+
+        rows.append(
+            {
+                "id": state.get("id") or root.name[len("study-") :],
+                "action": state.get("action"),
+                "status": status,
+                "created_at": state.get("created_at"),
+                "request": state.get("request") or {},
+                "error": state.get("error"),
+                "round_count": len(round_files),
+                "headline": headline,
+                "factor_ids": factor_ids,
+            }
+        )
+
+    rows.sort(key=lambda row: str(row.get("created_at") or ""), reverse=True)
+    return rows[:limit]
+
+
 def get_job(identifier: str) -> dict:
     """Read progress and the completed report without starting any work."""
     path = job_root(identifier) / "study.json"
     if not path.is_file():
         raise ValueError("research job not found")
-    state = json.loads(path.read_text())
+    # Encoding is explicit: these files carry the user's own words, which are
+    # often not ASCII. Defaulting to the platform encoding makes a job whose
+    # prompt contained Chinese unreadable on Windows, and the resulting
+    # UnicodeDecodeError surfaced as a 404 — a request that had in fact been
+    # stored correctly.
+    state = json.loads(path.read_text(encoding="utf-8"))
     if state["status"] in {"pending", "running"} and not pid_is_running(state["owner_pid"]):
-        latest = json.loads(path.read_text())
+        latest = json.loads(path.read_text(encoding="utf-8"))
         if latest["status"] not in {"pending", "running"} or latest["owner_pid"] != state["owner_pid"]:
             return latest
         state = latest
@@ -133,6 +295,9 @@ def get_job(identifier: str) -> dict:
                 finished_at=datetime.now(timezone.utc).isoformat(),
             )
         _write(path, state)
+    # Outside the recovery branch: a job that finished normally never enters it,
+    # and it used to fall off the end of the function returning None.
+    _attach_mining_progress(identifier, state)
     return state
 
 
@@ -186,6 +351,11 @@ def execute_job(identifier: str) -> dict:
                 objective=request.objective,
                 output_dir=root / "mining",
             )
+            # Every other action's report carries a `kind` discriminator that the
+            # client switches on. The mining loop returns its own envelope and
+            # has no reason to know about the lab's wire format, so it is added
+            # here rather than inside the loop.
+            result["kind"] = "factor_mining"
         else:
             from evals.harness.suite import replay_run
 

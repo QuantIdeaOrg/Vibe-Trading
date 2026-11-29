@@ -90,6 +90,11 @@ class MiningRequest(RequestModel):
     theme: str | None = Field(default=None, max_length=32)
     exclude_themes: list[str] = Field(default_factory=list, max_length=11)
     objective: str = Field(default="", max_length=500)
+    # The user's own words, filled in by the tool from the turn context rather
+    # than by the model. The record has to answer "what did I ask for" months
+    # later, and a model's paraphrase cannot do that — it already lost the
+    # detail on the way into `theme` and `exclude_themes`.
+    user_prompt: str = Field(default="", max_length=4000)
     # Accepted and ignored. Mining does not read an existing run, but every other
     # research_lab action takes `run_dir`, and a model that has the current run
     # directory in context passes it here too. With `extra="forbid"` that single

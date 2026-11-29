@@ -2917,6 +2917,46 @@
     }
   },
   "researchLab": {
+    "miningNoHypothesis": "这一轮到提案前就中断了，没有留下假设",
+
+    "conditions": "条件",
+
+    "rerun": "重跑",
+
+    "jobId": "任务",
+    "createdAt": "时间",
+
+    "miningJobs": "挖掘记录",
+    "miningJobsHint": "在对话里说「帮我挖一批因子」即可发起，这里查看进度",
+    "miningEmpty": "还没有挖掘任务。",
+    "rounds": "轮次",
+
+    "recentJobs": "最近任务",
+
+    "streamLost": "与后台的实时连接已断开，请刷新页面查看结果。",
+
+    "miningObjective": "补充说明（可选）",
+    "miningObjectivePlaceholder": "例如：不要只换窗口的动量变体；优先考虑财报质量类逻辑",
+
+    "factor_mining": "因子挖掘",
+    "miningUniverse": "股票池",
+    "miningRounds": "轮次",
+    "miningCandidates": "每轮候选数",
+    "miningHorizon": "预测周期（日）",
+    "miningTheme": "聚焦主题",
+    "miningAnyTheme": "不限主题",
+    "miningExclude": "排除主题",
+    "miningHint": "每轮会提出假设、生成 .py 因子模块、通过 AST 与元数据校验，再按 IC 评估。若某轮全灭，会自动诊断并调整下一轮方向。",
+    "miningProgress": "轮次进度",
+    "miningRound": "轮次",
+    "miningCandidateCount": "个候选",
+    "miningSurvived": "个存活",
+    "miningCallsShort": "次模型调用",
+    "miningRoundsShort": "轮",
+    "theme": "主题",
+    "icMean": "IC 均值",
+    "icPositive": "IC 正比例",
+
     "title": "研究实验室",
     "cost_sensitivity": "交易成本",
     "walk_forward": "样本外验证",

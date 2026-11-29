@@ -2917,6 +2917,46 @@
     }
   },
   "researchLab": {
+    "miningNoHypothesis": "Stopped before proposing anything; no hypothesis was recorded",
+
+    "conditions": "Conditions",
+
+    "rerun": "Rerun",
+
+    "jobId": "Job",
+    "createdAt": "Created",
+
+    "miningJobs": "Mining history",
+    "miningJobsHint": "Start one by asking in the conversation; progress appears here",
+    "miningEmpty": "No mining jobs yet.",
+    "rounds": "Rounds",
+
+    "recentJobs": "Recent jobs",
+
+    "streamLost": "Lost the live connection to the job. Refresh to see the result.",
+
+    "miningObjective": "Additional instruction (optional)",
+    "miningObjectivePlaceholder": "e.g. avoid momentum variants that only change the window; prefer accounting-quality logic",
+
+    "factor_mining": "Factor mining",
+    "miningUniverse": "Universe",
+    "miningRounds": "Rounds",
+    "miningCandidates": "Candidates per round",
+    "miningHorizon": "Horizon (days)",
+    "miningTheme": "Focus theme",
+    "miningAnyTheme": "Any theme",
+    "miningExclude": "Exclude themes",
+    "miningHint": "Each round proposes hypotheses, writes .py modules, validates them against the AST gate and metadata contract, then scores IC. A round with no survivor triggers a diagnosis that steers the next one.",
+    "miningProgress": "Round progress",
+    "miningRound": "Round",
+    "miningCandidateCount": "candidates",
+    "miningSurvived": "survived",
+    "miningCallsShort": "model calls",
+    "miningRoundsShort": "rounds",
+    "theme": "Theme",
+    "icMean": "IC mean",
+    "icPositive": "IC positive ratio",
+
     "title": "مختبر الأبحاث",
     "cost_sensitivity": "تكاليف التنفيذ",
     "walk_forward": "اختبار خارج العينة",

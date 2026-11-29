@@ -82,7 +82,9 @@ export function useSSE(config?: SSEConfig) {
       setStatus("connected");
     };
 
-    // Only subscribe to event types the backend actually emits
+    // Event types this client subscribes to. EventSource fires named events
+    // only for types it has an explicit listener on, so a type missing here is
+    // not delayed — it is dropped, and the stream looks like it went quiet.
     const knownTypes = [
       "text_delta", "reasoning_delta", "stream_reset", "thinking_done", "tool_call", "tool_result", "compact",
       "tool_heartbeat", "tool_progress", "llm_usage", "llm_waiting",

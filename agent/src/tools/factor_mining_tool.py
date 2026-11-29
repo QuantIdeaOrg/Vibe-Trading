@@ -33,6 +33,31 @@ _THEMES = [
 ]
 
 
+#: Jobs this process has started and not yet finished.
+#:
+#: Process-local on purpose: nothing else enforces a limit on this path. The
+#: web route keeps its own counter for jobs it starts, but this tool runs inside
+#: the agent process and never goes through it. Two concurrent mining runs would
+#: compete for the same Tushare quota and the same cores, and the second one
+#: would mostly slow the first down.
+_RUNNING: set[str] = set()
+_MAX_RUNNING = 2
+
+
+def _run_and_release(identifier: str) -> None:
+    """Execute one queued job, always clearing it from the running set.
+
+    Args:
+        identifier: Job id to execute.
+    """
+    from src.research_lab import service
+
+    try:
+        service.execute_job(identifier)
+    finally:
+        _RUNNING.discard(identifier)
+
+
 class FactorMiningTool(BaseTool):
     """Propose, write and evaluate new factors that are not in the zoo yet."""
 
@@ -44,8 +69,9 @@ class FactorMiningTool(BaseTool):
         "returns a ranking; factor_mining invents new ones and reports which survived. "
         "Use factor_mining when the user asks to mine, discover, create or invent factors. "
         "Use alpha_bench when they ask which existing factors are strong. "
-        "A round takes about 30 seconds and is synchronous, so use rounds=1 from a conversation; "
-        "for a longer run tell the user to execute 'vibe-trading factor-mining run --rounds N'."
+        "Queues the job and returns immediately — it does not wait for the run. "
+        "Tell the user the job id and that each round appears on the research lab page as "
+        "it finishes; do not invent results, and do not claim a factor was found."
     )
     is_readonly = False
     repeatable = True
@@ -59,10 +85,13 @@ class FactorMiningTool(BaseTool):
             },
             "rounds": {
                 "type": "integer",
-                "description": "Propose/evaluate passes. Keep at 1 in conversation; each round takes minutes.",
+                "description": (
+                    "Propose/evaluate passes. Each round takes a few minutes and the job runs "
+                    "in the background, so this no longer has to stay at 1."
+                ),
                 "minimum": 1,
-                "maximum": 5,
-                "default": 1,
+                "maximum": 20,
+                "default": 2,
             },
             "candidates": {
                 "type": "integer",
@@ -100,61 +129,78 @@ class FactorMiningTool(BaseTool):
     }
 
     def execute(self, **kwargs: Any) -> str:
-        """Run one mining job through the shared job/report envelope.
+        """Queue a mining job and return where to watch it.
+
+        Queued, not run. A five-round job spends tens of minutes in model calls
+        and evaluation, and blocking the conversation for that long gives the
+        user no progress, no way to intervene, and no result if they close the
+        window. Running it here in the background keeps one job store: the page
+        polls what the conversation started rather than holding a second copy.
 
         Args:
             **kwargs: ``universe``, ``rounds``, ``candidates``, ``horizon``,
                 ``theme``, ``exclude_themes``, ``objective``.
 
         Returns:
-            A short human-readable summary of what survived.
+            A short message naming the job and where progress appears.
         """
+        import threading
+
         from src.research_lab import service
 
+        if len(_RUNNING) >= _MAX_RUNNING:
+            return (
+                f"Refused: {len(_RUNNING)} mining jobs are already running "
+                f"({', '.join(sorted(_RUNNING))}). Wait for one to finish — concurrent "
+                f"runs compete for the same Tushare quota and the same CPU."
+            )
+
         payload = {key: value for key, value in kwargs.items() if value is not None}
+
+        # The user's own words, taken from the turn context rather than from
+        # `kwargs`: it never passes through the model, so it cannot be
+        # paraphrased away. Empty under the CLI and in tests, which is fine —
+        # the field is a record, not a requirement.
+        from src.agent.turn_context import current_user_message
+
+        prompt_text = current_user_message().strip()
+        if prompt_text:
+            payload["user_prompt"] = prompt_text[:4000]
+
         try:
-            job = service.run("factor_mining", payload)
+            job = service.create_job("factor_mining", payload)
         except Exception as exc:  # noqa: BLE001 - surface failures as text, not a raise
-            return f"factor_mining failed: {type(exc).__name__}: {exc}"
+            return f"factor_mining could not start: {type(exc).__name__}: {exc}"
 
-        if job.get("status") != "completed":
-            return f"factor_mining did not complete: {job.get('error') or job.get('status')}"
+        identifier = str(job["id"])
+        _RUNNING.add(identifier)
+        # Daemon: an interactive session that ends must not keep the process
+        # alive waiting for a run the user has walked away from. study.json is
+        # on disk either way, so the page can still show whatever finished.
+        threading.Thread(
+            target=_run_and_release, args=(identifier,), daemon=True
+        ).start()
 
-        result = job.get("result") or {}
-        rounds = result.get("rounds") or []
-        confirmed = result.get("confirmed") or []
+        request = job.get("request") or {}
+        steer = f"theme={request.get('theme') or 'any'}"
+        if request.get("exclude_themes"):
+            steer += f", exclude={request['exclude_themes']}"
+        if request.get("objective"):
+            steer += f", note={request['objective']!r}"
 
-        lines = [
-            f"factor_mining on {result.get('universe')}, {len(rounds)} round(s), "
-            f"{result.get('llm_calls')} model calls.",
-            f"Survivors: {len(confirmed)}.",
-        ]
-        for item in confirmed:
-            ic = item.get("ic")
-            ic_text = f"{ic:+.4f}" if isinstance(ic, (int, float)) else "n/a"
-            count = item.get("ic_count")
-            lines.append(
-                f"  {item.get('factor_id')}: IC {ic_text} over {count} sessions "
-                f"({item.get('verdict')})"
-            )
-        for round_ in rounds:
-            for candidate in round_.get("candidates") or []:
-                metrics = candidate.get("metrics") or {}
-                ic = metrics.get("ic_mean")
-                ic_text = f"{ic:+.4f}" if isinstance(ic, (int, float)) else "n/a"
-                action = metrics.get("refined_action")
-                suffix = f" (refined by {action})" if action else ""
-                lines.append(
-                    f"  round {round_.get('index')}: {candidate.get('factor_id')} "
-                    f"IC {ic_text} {candidate.get('verdict')}{suffix}"
-                )
-            if round_.get("stop_reason"):
-                lines.append(f"  stopped: {round_['stop_reason']}")
-
-        if not confirmed:
-            lines.append(
-                "No hypothesis survived. That is a result about the hypotheses, not a failure "
-                "to run: the evaluation rejected them on IC, stability and sample count."
-            )
-        lines.append(f"Artifacts: {result.get('zoo_root')}")
-        return "\n".join(lines)
+        return "\n".join(
+            [
+                f"Started factor mining as job {identifier}.",
+                f"  universe: {request.get('universe')}",
+                f"  scale   : {request.get('rounds')} round(s) × "
+                f"{request.get('candidates')} candidates, {request.get('horizon')}-bar horizon",
+                f"  steer   : {steer}",
+                "",
+                f"Progress: [open the research lab](/research-lab?job={identifier})",
+                "Each round appears there as it finishes. The job keeps running if this "
+                "conversation ends, and no factor has been found yet — do not report "
+                "results before checking the page. Keep that link in your reply; a bare "
+                "path is not clickable.",
+                f"Artifacts: ~/.vibe-trading/runs/study-{identifier}/mining/",
+            ]
+        )

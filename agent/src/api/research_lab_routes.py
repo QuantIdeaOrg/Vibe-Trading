@@ -42,6 +42,16 @@ def register_research_lab_routes(app: FastAPI, require_auth, require_write_auth)
         task.add_done_callback(_TASKS.discard)
         return state
 
+    @app.get("/api/research-lab/jobs", dependencies=[Depends(require_auth)])
+    async def list_jobs(action: str | None = None, limit: int = 20):
+        """Recent jobs, newest first.
+
+        Until this existed the page could only open a job whose id was already
+        in the URL, so a run started from the chat was unreachable from the lab
+        unless the user kept the link.
+        """
+        return await asyncio.to_thread(service.list_jobs, action=action, limit=limit)
+
     @app.get("/api/research-lab/jobs/{job_id}", dependencies=[Depends(require_auth)])
     async def get_job(job_id: str):
         try:

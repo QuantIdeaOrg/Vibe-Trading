@@ -627,15 +627,67 @@ export interface LabCatalog {
 }
 interface LabMetrics { total_return: number; max_drawdown: number; sharpe: number }
 interface LabFold { fold: number; name: string; parameters: Record<string, unknown>; test_start: string; test_end: string; test: { metrics: LabMetrics; run_dir: string } }
+/** One generated factor inside a mining round. */
+export interface MiningCandidate {
+  factor_id: string;
+  hypothesis: string;
+  economic_logic: string;
+  expected_direction: string;
+  theme: string;
+  validated: boolean;
+  verdict: string;
+  validate_error: string;
+  metrics: Record<string, number | string | null>;
+  /**
+   * Module source, present in the completed report only.
+   *
+   * The per-round files this page polls strip it to keep the payload small, so
+   * it is undefined while a run is in flight and appears once the job finishes.
+   */
+  code?: string;
+}
+
+/** One propose-generate-evaluate pass. */
+export interface MiningRound {
+  index: number;
+  started_at: string;
+  finished_at: string;
+  llm_calls: number;
+  stop_reason: string;
+  candidates: MiningCandidate[];
+}
+
 export type LabResult =
   | { kind: "cost_sensitivity"; rows: Array<LabMetrics & { name: string; fee_multiplier: number; extra_slippage_bps: number }>; break_even_brackets: Array<{ fee_multiplier_interval: number[]; extra_slippage_bps: number }> }
   | { kind: "walk_forward"; folds: LabFold[]; oos_total_return: number; holdout: (LabFold & { total_return: number }) | null }
   | { kind: "factor_audit"; count: number; finding_count: number; rows: Array<{ id: string; minimum_bars: number; policy: "full_window" | "recursive_seed" | "partial_window" | "conditional_sample"; valid: boolean; findings?: string[] }> }
-  | { kind: "replay"; evaluation_status: "passed" | "failed" | "not_evaluable" | "invalid_artifact"; summary: { evaluation_coverage: number }; reports: Array<{ case_id: string; verdicts: Array<{ status: string; code: string; detail?: string }> }> };
+  | { kind: "replay"; evaluation_status: "passed" | "failed" | "not_evaluable" | "invalid_artifact"; summary: { evaluation_coverage: number }; reports: Array<{ case_id: string; verdicts: Array<{ status: string; code: string; detail?: string }> }> }
+  | { kind: "factor_mining"; universe: string; period: string; zoo_root: string; rounds: MiningRound[]; confirmed: MiningCandidate[]; llm_calls: number; new_factors: number };
 export interface LabJob {
   id: string; action: LabAction; status: "pending" | "running" | "completed" | "failed";
   progress?: { completed: number; total: number; phase: string; label?: string };
   result?: LabResult; error?: string; request?: Record<string, unknown>;
+  /** ISO timestamp; present in list responses, used by the recent-jobs picker. */
+  created_at?: string;
+  /** Rounds actually completed, as opposed to `request.rounds` asked for. */
+  round_count?: number;
+  /**
+   * The first hypothesis this run tested.
+   *
+   * Requests do not distinguish jobs: five runs of "csi300, volatility, 2
+   * rounds" are identical on paper and differ entirely in what they asked.
+   */
+  headline?: string;
+  /** Factor ids from round 1, for a one-line sense of the run's content. */
+  factor_ids?: string[];
+  /**
+   * Per-round progress, present while a mining job runs.
+   *
+   * The loop writes round-N.json as each round finishes, so this fills in
+   * during the run rather than only at the end — which is the difference
+   * between a timeline and fifty minutes of a blank panel.
+   */
+  rounds?: MiningRound[];
 }
 
 export interface ScanJob { id: string; state: string; total: number; completed: number; failed: number; remaining: number; retries: number; last_error: string | null }
@@ -879,6 +931,17 @@ export const api = {
   startResearchLabJob: (action: LabAction, body: Record<string, unknown>) =>
     request<LabJob>("/api/research-lab/jobs", { method: "POST", body: JSON.stringify({ action, request: body }) }),
   getResearchLabJob: (id: string) => request<LabJob>(`/api/research-lab/jobs/${encodeURIComponent(id)}`),
+  /**
+   * Recent jobs, newest first.
+   *
+   * Without this the page could only open a job whose id was already in the
+   * URL, so a mining run started from the chat was unreachable from the lab.
+   */
+  listResearchLabJobs: (action?: LabAction, limit = 20) =>
+    request<LabJob[]>(
+      `/api/research-lab/jobs?limit=${limit}${action ? `&action=${encodeURIComponent(action)}` : ""}`,
+    ),
+
   downloadResearchLabOosEquity: (id: string): Promise<Blob> =>
     performRequest(`/api/research-lab/jobs/${encodeURIComponent(id)}/report?format=oos_equity_csv`, { headers: authHeaders() }, (response) => response.blob()),
   downloadResearchLabFoldSummary: (id: string): Promise<Blob> =>
