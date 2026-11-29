@@ -69,8 +69,15 @@ store.py     _init_db 加一段列检查 + ALTER TABLE ADD COLUMN
 | `mechanism_id` | TEXT NULL | 去重键 | 落 `unclassified` |
 | `theme` | TEXT NULL | 检索主键 | 从 hypotheses 的 theme 抄 |
 | `tags_json` | TEXT NULL | 细排 | 空数组 |
-| `scope_json` | TEXT NULL | `{universe, horizon, period}` | 只填 universe |
+| `scope_json` | TEXT NULL | `{universe, horizon, period, data_version}` | 只填 universe |
 | `source` | TEXT NULL | literature / experiment | `experiment` |
+| `layer` | TEXT NULL | `alpha` / `beta` / `both` | `alpha` |
+| `regime_note` | TEXT NULL | 结论随市场状态变化的边界 | 空 |
+
+**后两个字段来自 `03 §2` 的结论**：
+
+- `layer` 区分截面因子与择时信号。`03 §2` 记录了理由——两者的评价指标不同，检索时不区分会把 IC 结论拿去判断择时信号。
+- `regime_note` 承接「效果随状态变化」的信息，**但不拆 scope**。拆分会让每条样本不足（`03 §2`：703 天切 6 段每段 115 天，已不够统计）。
 
 **为什么用 JSON 列而不是拆表**：`tags` 和 `scope` 是整体读写的，从不需要按其中单个元素做 SQL 查询。拆表会引入 join，而收益只有「按 tag 过滤」——那一步可以在 Python 里做，候选集只有几十条。
 
