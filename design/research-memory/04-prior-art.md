@@ -73,6 +73,16 @@
 
 > 将进化主体从「公式树」升级为**完整的因子挖掘轨迹**（假设 → 构建 → 实现 → 回测），经验可继承、可复用。
 
+**必须先说清一点**：它的「方向」（`direction_id`）**不是持久化的知识**，而是每次运行开始时由 `generate_parallel_directions` 临时生成的。那段 prompt 全文 18 行，只有一句约束：
+
+```yaml
+1) Diversity: directions must differ in data signals, time horizons, or reasoning frameworks.
+```
+
+**没有一句提到历史。** 所以它做的是「单次运行内 N 个方向彼此正交」，**不做「跨运行不重复研究方向」**——后者是我们机制层要解决的问题，它从未面对。
+
+它记录「搜索过什么」靠四层（详见 §7、§8）：表达式 MD5 主键、`FactorRegulator` 的子树匹配与复杂度上限、知识库的图/向量、轨迹池。
+
 它的冗余管控比我们细：
 
 > 传统方法「仅能过滤数值高度相关的因子，**无法识别核心逻辑一致、仅数学表达不同的结构性冗余**」。
@@ -200,10 +210,36 @@ FinLab 用 FactorMiner 的方法实测**台股**：
 
 | 方法 | 实现 | 代价 | 抓得住 |
 |---|---|---|---|
+| 表达式 MD5 主键 | QuantaAlpha `factor_id` | 极低 | 完全相同 |
 | 算子组合模板 | FactorMiner `_template()` | 极低 | 同族 |
+| **语法树公共子树** | **QuantaAlpha `FactorRegulator`** | **低** | **结构相似** |
 | 因子值相关性 | FactorMiner `correlation()` | **高**（O(N×M)） | 实际等价 |
 | 向量/语义 | QuantaAlpha `knowledge/vector_base.py` | 中 | 描述相似 |
 | 图结构 | QuantaAlpha `knowledge/graph.py` | 中 | 组件复用 |
+
+### 补记：QuantaAlpha 的结构去重（此前判断有误）
+
+本文初稿说 QuantaAlpha「只做 MD5 完全相同去重」。读 `factors/regulator/factor_regulator.py` 后修正：它有一个专门的监管器，**判据是表达式语法树的最大公共子树**。
+
+```python
+duplicated_subtree_size, duplicated_subtree, matched_alpha = match_alphazoo(
+    expression, self.alphazoo
+)
+```
+
+五道准入条件：
+
+```python
+cond1 = duplicated_subtree_size <= duplication_threshold      # 默认 8 个节点
+cond2 = -np.log(1 - free_args_ratio) < 0.693                 # 自由参数占比 < 0.5
+cond3 = -np.log(1 - unique_vars_ratio) < 0.693               # 唯一变量占比 < 0.5
+cond4 = symbol_length <= symbol_length_threshold             # 符号长度
+cond5 = num_base_features <= base_features_threshold         # 原始特征数
+```
+
+后四条对应论文的复杂度正则 `R_g(f,h) = α₁·SL + α₂·PC + α₃·ER`，**作用是防过拟合，不是去重**。
+
+**关键限制：这套方法依赖「因子是表达式」。** 详见 `05 §6.1`——我们的因子是 Python 函数，同一计算有无数种写法，语法树不是稳定指纹。因此子树匹配我们能抄的只有后半部分（复杂度上限），去重只能靠因子值。
 
 算子指纹是十行代码：
 
