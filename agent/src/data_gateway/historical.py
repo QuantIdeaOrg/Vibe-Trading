@@ -1,11 +1,22 @@
 """Reuse bar loaders and normalization with bounded, network-adaptive attempts."""
 
 import json
+import logging
 import math
 import time
 from datetime import datetime, timedelta, timezone
 from .service import GatewayError, GatewayBusy
 from .scheduling import deadline as request_deadline
+
+logger = logging.getLogger(__name__)
+
+#: Envelope keys that describe one source attempt rather than the batch.
+#:
+#: A deferring source returns these with its own verdict. Merging them into the
+#: combined payload let a later, successful source coexist with an earlier
+#: source's failure: the rows were there and the envelope said "no data
+#: returned". The batch verdict is decided by ``found`` at the end, not by these.
+_ATTEMPT_ONLY_KEYS = frozenset({"status", "error", "error_code"})
 
 
 def _available(loader):
@@ -167,6 +178,14 @@ def _walk_bars(gateway, *, exact_source=False, respect_cooldown=False, **params)
         if requested == "auto" and not strict and override is not None and first in override:
             baseline = list(override)
         candidates = gateway.router.order(scope, baseline) if requested == "auto" and not strict else baseline
+        # Logged because "no data returned" is otherwise indistinguishable
+        # between three very different situations: one candidate was offered,
+        # eight were offered and all declined, or the loop left early. The
+        # message the caller sees is identical in all three.
+        logger.debug(
+            "bars %s market=%s requested=%s first=%s strict=%s override=%s candidates=%s",
+            code, market, requested, first, strict, override, candidates,
+        )
         found = False
         diagnostics[code] = []
         deferred_admissions = []
@@ -184,6 +203,7 @@ def _walk_bars(gateway, *, exact_source=False, respect_cooldown=False, **params)
                     yield probe, True, False
 
         for source, recovery, wait_for_admission in route_attempts():
+            logger.debug("bars attempt %s source=%s remaining=%.1fs", code, source, deadline - time.monotonic())
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 diagnostics[code].append({"source": source, "reason": "request_deadline"})
@@ -292,7 +312,22 @@ def _walk_bars(gateway, *, exact_source=False, respect_cooldown=False, **params)
                     )
                     if network_failed or result.get("_provenance"):
                         gateway.router.record(scope, source, not network_failed, time.monotonic() - started)
-                combined.update({k: v for k, v in result.items() if not k.startswith("_")})
+                logger.debug(
+                    "bars result source=%s keys=%s unresolved=%s",
+                    source, list(result)[:6], result.get("_unresolved"),
+                )
+                # `status` / `error_code` / `error` describe *this* attempt, not
+                # the batch. An earlier source that deferred returned them, and
+                # merging them meant a later source could succeed — rows present,
+                # provenance naming it — while the envelope still said "no data
+                # returned" and callers acted on the failure. Only the data keys
+                # belong in the merged result; the final verdict is decided below
+                # from `found`.
+                combined.update({
+                    key: value
+                    for key, value in result.items()
+                    if not key.startswith("_") and key not in _ATTEMPT_ONLY_KEYS
+                })
                 for symbol, stamp in result.get("_provenance", {}).items():
                     provenance[symbol] = {
                         **stamp,

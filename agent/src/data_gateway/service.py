@@ -216,12 +216,23 @@ class MarketDataGateway:
             try:
                 if routes[source] == self._historical_bars:
                     payload = self._historical_bars(**params)
-                    if not payload.get("ok"):
+                    # `fetch_bars` reports per-symbol outcome through
+                    # `_unresolved`, never through `ok`. Testing truthiness of a
+                    # missing key marked every bars call failed — including the
+                    # ones that returned rows — so callers received data and a
+                    # "no data returned" error in the same envelope. Only an
+                    # explicit False counts as failure.
+                    unresolved = payload.get("_unresolved") or []
+                    has_rows = any(not str(key).startswith("_") for key in payload)
+                    if payload.get("ok") is False or (unresolved and not has_rows):
                         return {
                             **payload,
                             "gateway": {"attempts": [{"source": source, "status": "unavailable"}]},
                             "retry_after_seconds": payload.get("retry_after_seconds", self.config.cooldown),
                         }
+                    # Mark success for the shared validation below, which other
+                    # capabilities satisfy with their own `ok: True`.
+                    payload = {**payload, "ok": True}
                 else:
                     payload = self.invoke(routes[source], params, min(remaining, self.config.source_timeout))
                 if not isinstance(payload, dict) or not payload.get("ok"):
