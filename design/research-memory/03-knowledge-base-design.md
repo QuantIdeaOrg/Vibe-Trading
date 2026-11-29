@@ -420,37 +420,116 @@ evidence:
 
 **保留 Python 内置常量作为 fallback**：目录不存在时用内置的 6 条，保证向后兼容和老版本可用。
 
-### 8.3 artifact 不进 git
+### 8.3 artifact 也进 git，但换个格式
 
-量大、自动生成、SQLite 是二进制——**冲突无法用 diff 表达**。
+**本节初稿写的是「artifact 不进 git，因为 SQLite 是二进制」。修正了：二进制不行，但 JSONL 可以。**
 
-三个选项：
+SQLite 进 git 有三个硬问题：
 
-| 方案 | 适合 | 代价 |
+| 问题 | 后果 |
+|---|---|
+| 二进制文件 | **无法 diff**，每次提交都是「整个文件变了」 |
+| 无法 merge | 两人同时写 → 必须选一方，另一方的工作丢失 |
+| 页式存储 | 一个字节变化重写整页，仓库迅速膨胀 |
+
+**换成 JSONL 之后，这些问题全部消失**——一条 revision 一行，天然 append-only：
+
+```jsonl
+{"revision_id":"r1","artifact_id":"a1","mechanism_id":"ivol_puzzle","verification_status":"refuted","evidence":[{"ic_mean":-0.0345}],"created_at":"2026-11-29T10:12:00"}
+{"revision_id":"r2","artifact_id":"a1","mechanism_id":"ivol_puzzle","verification_status":"refuted","evidence":[{"ic_mean":-0.0121}],"created_at":"2026-11-30T09:03:00"}
+```
+
+**git diff 出来就是一行新增。** 可读、可审、可 merge。
+
+**体积**（实测外推）：1.2KB/条，每年 5000 条约 **5.8MB**，压缩后更小。
+
+```
+research/
+├── mechanisms/<theme>/<id>.yaml    一机制一文件
+└── revisions/<YYYY-MM>.jsonl       按月分文件
+```
+
+**为什么按月切分**：单文件几万行后 diff 变慢、冲突概率上升；按月切分后同一时刻通常只有一个月在写。
+
+### 8.4 同步协议：本地缓存 + 主动同步
+
+**不每次提交**，而是批量：
+
+```
+本地 SQLite（工作区，快）  →  导出  →  JSONL/YAML  →  commit + push
+```
+
+| 时机 | 说明 |
+|---|---|
+| 挖矿结束后 | 一批 3–6 条，一个 commit |
+| 人工改机制后 | 手动 `research sync` |
+| 定时（可选） | 每天一次兜底 |
+
+```bash
+vibe-trading research sync       # 导出 + commit + pull --rebase + push
+vibe-trading research import     # 只导入
+```
+
+**commit message 自动生成**，一次挖矿一条，而不是一条假设一条：
+
+```
+research: 5 revisions from mining job 391a79e2
+
+- ivol_puzzle        refuted       IC -0.0345
+- vol_shock_baseline refuted       IC -0.0182
+- downside_asymmetry inconclusive  IC +0.0232
+```
+
+**幂等的前提**：`revision_id` 必须**由客户端生成**（uuid），不能是数据库自增。这样导入时「存在即跳过」，可以在每次 `pull` 后无条件调用。
+
+### 8.5 冲突：只有一种情况需要人
+
+| 场景 | 是否冲突 |
+|---|---|
+| 两人各自挖矿，各写各的 revision | ❌ 不同 uuid，同文件不同行 |
+| A 挖矿，B pull，B 再挖矿 | ❌ |
+| **A 和 B 同时改同一条机制的状态** | ✅ **冲突** |
+
+**第三种恰好是最需要人的那一种**——「这个机制到底算 refuted 还是 verified」本来就该讨论。
+
+**git 的行为是对的**：
+
+```diff
+<<<<<<< HEAD
+status: refuted
+=======
+status: verified
+>>>>>>> origin/main
+```
+
+**它把分歧摆出来，而不是静默选一个。** 这是共享文件或在线表格做不到的。
+
+### 8.6 与在线表格（如飞书）的对比
+
+| | git + JSONL | 在线多维表格 |
 |---|---|---|
-| 共享 SQLite + 同步 | 小团队、离线优先 | 冲突处理麻烦 |
-| **中心服务 + 本地缓存** | 5 人以上 | 要运维，是单点 |
-| 导出 JSONL + git | 只读归档 | 不实时，但可 diff |
+| 非程序员编辑 | ⚠️ 需要会 Markdown | ✅ 好 |
+| diff / 历史 | ✅ 强 | ⚠️ 有，难审 |
+| **冲突提示** | ✅ **显式** | ❌ 静默覆盖 |
+| 离线可用 | ✅ | ❌ |
+| 限流 | ❌ 无 | ⚠️ 有配额 |
+| **artifact 自动写入** | ✅ 适合 | ❌ 不适合 |
+| 服务端 | ❌ **不需要** | ❌ 需要 |
+| 数据主权 | ✅ 完全自有 | ⚠️ 第三方 |
 
-**倾向「中心服务 + 本地缓存」**：
+**推荐 git 方案**，唯一的理由是最后两行：
 
-```
-本地 SQLite（读缓存）
-    ↕ 同步
-中心服务（唯一权威，分配 revision_number）
-```
+> **artifact 是机器自动产生的，在线表格是为人手动操作设计的。** 把机器生成的数据塞进一个有配额、为人工输入优化的系统，是在错误的地方引入复杂度。
 
-写入走中心，读取走本地。离线时读缓存，写入排队。
+**机制库那一层如果是非程序员维护，可以让在线表格做编辑入口、定时导出为 YAML 提交 git**——但那是可选的中间层，不是必需的基础设施。
 
-**revision 链的并发问题**：两人同时测同一机制，都会想追加 revision。由服务端分配 `revision_number`（乐观锁），冲突时让后到者基于最新 revision 重放——而不是两个都写进去形成分叉。
-
-### 8.4 因子代码跟着 artifact 走
+### 8.7 因子代码跟着 artifact 走
 
 `05 §3.2` 已定：代码文本存进 `evidence`，1.4KB/个。**这样 artifact 一旦同步，代码跟着走**，不依赖任何 run 目录。
 
 这也是「artifact 自包含」这个决定的第二个收益——第一个是不怕删目录，第二个是不怕换机器。
 
-### 8.5 必须补上的一维：`data_version`
+### 8.8 必须补上的一维：`data_version`
 
 **同一个机制，两个人会得出不同的 IC**：
 
@@ -474,7 +553,7 @@ scope = {
 
 **这是 `§2` 的 scope 设计漏掉的一维。**
 
-### 8.6 「A 搜过了」的正确语义
+### 8.9 「A 搜过了」的正确语义
 
 这是共享时最容易被误解的地方。
 
@@ -497,7 +576,7 @@ downside_asymmetry
 
 **没有 scope，B 只看到「已测」，然后放弃一个可能成立的方向。**
 
-### 8.7 `next_step` 需要协作补全
+### 8.10 `next_step` 需要协作补全
 
 `02` 的 6 条机制都有 `next_step`。**这是最难写的字段**——要求写的人真的理解了失败原因。
 

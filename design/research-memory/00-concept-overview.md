@@ -182,7 +182,8 @@ The reasoning was that range variance reflects inventory noise. Do you agree?
 | `expected_direction` | ⚠️ 正文有、evidence 无 | 两处都有 | `05 §3.2` |
 | `next_step` | ✅ 6 条机制都有 | 沿用 | `02` |
 | 机制库存储 | ⚠️ Python 常量，改机制要发版 | YAML + git，可 PR 评审 | `05 §9` |
-| 团队共享 | ❌ 知识在代码和本地 SQLite 里 | 机制库走 git；artifact 待定 | `03 §8` |
+| artifact 存储 | ⚠️ 本地 SQLite，换机即失 | JSONL 进 git，append-only | `03 §8.3` |
+| 团队共享 | ❌ 知识在代码和本地文件里 | 本地 SQLite 工作区 + `research sync` | `03 §8.4` |
 
 ## 7. 一句话
 

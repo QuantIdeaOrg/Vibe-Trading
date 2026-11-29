@@ -43,9 +43,9 @@ artifact   evidence 里只有 factor_id，无 code、无 code_hash
   ├─→ 阶段 4  去重：值相关性 + 复杂度上限（需要因子值缓存）
   │     └─→ 阶段 7  其余 theme + 人工提报入口
   ├─→ 阶段 5  DSL 化（中期选项，见 §6）
-  └─→ 阶段 8  机制库文件化 + 团队共享（独立，见 §9）
+  └─→ 阶段 8  全部进 git（本地缓存 + 主动同步）（独立，见 §9）
 
-**阶段 8 与其余阶段互不重叠**：它只改机制库的**存储介质**（Python 常量 → YAML + git），不改数据结构、不改检索逻辑。可以在任何时点插入。
+**阶段 8 与其余阶段互不重叠**：它只改**存储介质**（Python 常量 + SQLite → YAML + JSONL + git），不改数据结构、不改检索逻辑。可以在任何时点插入。
 
 **为什么阶段 1 必须在前**：`04 §8.4` 的结论是「语气由 scope 决定」，而 scope 现在是缺的。没有它，三段语气只能写成一段，等于回到硬禁止。
 
@@ -426,25 +426,29 @@ range_vs_close：文献讲估计效率，代码当预测信号
 
 **顺序建议**：先做资金流（4 条已有数据），再做入口——因为入口一旦有了，人会往里填，那时库才真正开始增长。
 
-## 9. 阶段 8 · 机制库文件化与团队共享
+## 9. 阶段 8 · 全部进 git，本地缓存 + 主动同步
 
-**独立阶段，可与任何其他阶段并行。** 它只改存储介质，不改数据结构。
+**独立阶段，可与任何其他阶段并行。** 只改存储介质，不改数据结构。
 
-### 9.1 为什么机制库要离开代码
+**本节初稿只覆盖机制库，理由是「artifact 量大、SQLite 是二进制、冲突无法用 diff 表达」。修正了：二进制不行，但 JSONL 可以。**
 
-现在它是 `mechanisms.py` 里的 Python 元组。改一条机制要改代码、跑测试、发版。
-
-**但它是知识，不是代码**：几十条、人工写、每条都有 `claim` + `reference`——**这是学术判断，必须能被非程序员编辑和评审**。
-
-而 `03 §8` 指出的团队共享问题，根源也在这里：知识在代码里，共享只能靠发版。
-
-### 9.2 改哪里
+### 9.1 结论先行
 
 ```
-新增  mechanisms/<theme>/<id>.yaml       一机制一文件，进 git
-改    mechanisms.py                       只留 load() + validate()
-保留  内置常量作为 fallback              目录不存在时用内置 6 条
+本地 SQLite（工作区，快）  →  导出  →  YAML / JSONL  →  commit + push
 ```
+
+**git 是同步介质，不是每次操作的存储后端。** 这是 Obsidian + git、logseq + git 的同一个模式。
+
+| 层 | 格式 | 频率 | 每次提交？ |
+|---|---|---|---|
+| 机制库 | `mechanisms/<theme>/<id>.yaml` | 周/月 | 人工改完手动 sync |
+| artifact | `revisions/<YYYY-MM>.jsonl` | 每次挖矿 | **批量**，一次挖矿一条 commit |
+| 因子代码 | **不单独存** | — | 已在 artifact 的 `evidence` 里 |
+
+**体积实测**：1.2KB/条，每年 5000 条约 **5.8MB**，压缩后更小。
+
+### 9.2 机制库：YAML
 
 ```yaml
 # mechanisms/volatility/ivol_puzzle.yaml
@@ -463,25 +467,92 @@ evidence:
 
 **校验规则不变**（`validate()` 现在读文件而非常量）：id 唯一、theme 合法、`refuted` 必须有 `next_step`、claim 非空。**错误要报文件名**，而不是行号。
 
-### 9.3 验收
+### 9.3 artifact：JSONL
+
+SQLite 进 git 有三个硬问题：
+
+| 问题 | 后果 |
+|---|---|
+| 二进制 | 无法 diff，每次提交都是「整个文件变了」 |
+| 无法 merge | 两人同时写 → 必须选一方，另一方工作丢失 |
+| 页式存储 | 一个字节变化重写整页，仓库迅速膨胀 |
+
+JSONL 一条 revision 一行，天然 append-only：
+
+```jsonl
+{"revision_id":"r1","artifact_id":"a1","mechanism_id":"ivol_puzzle","verification_status":"refuted","evidence":[{"ic_mean":-0.0345}],"created_at":"2026-11-29T10:12:00"}
+{"revision_id":"r2","artifact_id":"a1","mechanism_id":"ivol_puzzle","verification_status":"refuted","evidence":[{"ic_mean":-0.0121}],"created_at":"2026-11-30T09:03:00"}
+```
+
+**git diff 出来就是一行新增。**
 
 ```
-把现有 6 条导出为 YAML
-→ load() 读回后与内置常量逐字段相同（可用断言比对）
-→ 删掉 mechanisms/ 目录，回退到内置常量，服务仍能启动
+research/
+├── mechanisms/<theme>/<id>.yaml
+└── revisions/<YYYY-MM>.jsonl
+```
+
+**按月分文件**：单文件几万行后 diff 变慢、冲突概率上升，而按月切分后同一时刻通常只有一个月在写。
+
+### 9.4 同步协议
+
+**三个命令**：
+
+```bash
+vibe-trading research sync             # 导出 + commit + pull --rebase + push
+vibe-trading research sync --no-push   # 只导出和提交
+vibe-trading research import           # 只导入（pull 后调用）
+```
+
+**不每次提交**，而是批量。commit message 自动生成，一次挖矿一条：
+
+```
+research: 5 revisions from mining job 391a79e2
+
+- ivol_puzzle        refuted       IC -0.0345
+- vol_shock_baseline refuted       IC -0.0182
+- downside_asymmetry inconclusive  IC +0.0232
+```
+
+**幂等的前提（这一条不能错）**：`revision_id` 必须**由客户端生成 uuid**，不能是数据库自增。这样 `import` 可以「存在即跳过」，在每次 `pull` 后无条件调用。
+
+**`sessions.db` 必须进 `.gitignore`**——它是本地缓存，可从 JSONL 重建。
+
+### 9.5 冲突：只有一种情况需要人
+
+| 场景 | 是否冲突 |
+|---|---|
+| 两人各自挖矿，各写各的 revision | ❌ 不同 uuid，同文件不同行 |
+| A 挖矿，B pull，B 再挖矿 | ❌ |
+| **A 和 B 同时改同一条机制的状态** | ✅ **冲突** |
+
+第三种恰好是最需要人的：**「这个机制到底算 refuted 还是 verified」本来就该讨论。** git 把分歧摆出来，而不是静默选一个。
+
+### 9.6 验收
+
+```
+把现有 6 条机制导出为 YAML，20 条 revision 导出为 JSONL
+→ load() 读回后与源数据逐字段相同（断言比对）
+→ 删掉目录，回退到内置常量，服务仍能启动
 → 故意写坏一个 YAML（缺 next_step），validate() 报出该文件名
+→ 同一份数据 import 两次，SQLite 行数不变（幂等）
 → 两人改同一条机制，git 产生冲突而不是静默覆盖
+→ 关掉同步（research_sync_enabled=False），系统照常运行
 ```
 
-### 9.4 这一阶段不解决的
+**最后一条是设计要求**：单人使用时 git 是负担，所以默认关闭。
 
-**artifact 的跨机同步**。那是 `03 §8.3` 的问题，需要中心服务或共享文件，比这一阶段重得多。
+### 9.7 与在线表格方案的取舍
 
-**但机制库文件化是它的前置**：如果连「哪个方向试过」都不能共享，共享一堆细节结论没有意义——**机制库是索引的索引**。
+`03 §8.6` 有完整对照表。结论是 **git 更适合**，唯一理由是：
 
-### 9.5 顺带要加的一维
+> **artifact 是机器自动产生的，在线表格是为人手动操作设计的。** 把机器生成的数据塞进一个有配额、为人工输入优化的系统，是在错误的地方引入复杂度。
 
-`03 §8.5` 指出 `scope` 缺 `data_version`。**这不属于本阶段的代码改动，但要在阶段 1 加字段时一并留位**：
+**但如果机制库由非程序员维护**，可以让在线表格做**编辑入口**、定时导出 YAML 提交 git。那是可选中间层，不是必需基础设施。
+
+### 9.8 顺带要加的一维
+
+`03 §8.8` 指出 `scope` 缺 `data_version`。**这不属于本阶段的代码改动，但要在阶段 1 加字段时一并留位**：
 
 ```python
 scope = {"universe", "horizon", "period", "data_version"}
@@ -524,17 +595,16 @@ scope = {"universe", "horizon", "period", "data_version"}
 
 **建议的触发条件**：出现第三例「描述与代码不符」时再议。现在有两例，都已靠人工发现。**如果审查认为两例已经够多，可以提前。**
 
-**⑥ artifact 的跨机同步用什么方案**
+**⑥ 同步要不要默认开启**
 
-§9 只解决机制库的共享（YAML + git）。结论层的跨机同步是更重的问题，`03 §8.3` 给了三个选项：
+§9 的方案是「本地 SQLite 工作区 + 主动 sync 到 git」，默认关闭。
 
-| 方案 | 适合 | 代价 |
-|---|---|---|
-| 共享 SQLite + 同步 | 小团队、离线优先 | 冲突要手工处理 |
-| **中心服务 + 本地缓存** | 5 人以上 | 要运维，是单点 |
-| 导出 JSONL + git | 只读归档 | 不实时 |
+**单人使用时 git 是负担**，团队使用时它是最省事的共享方式——**但「用不用」取决于使用者数量**，这个决定不该由代码替使用者做。
 
-**这个决定取决于团队规模**：两个人可以用共享文件凑合，五个人必须上服务。**现在不决定也不阻塞**——阶段 8 完成后，机制库已经能共享，那是索引的索引，收益最大的一部分已经拿到了。
+如果只有一个人：不开启，SQLite 就是全部。
+如果两个人以上：开启，`research sync` 在每次挖矿结束后跑一次。
+
+**这个决定可以在任何时候翻转**，因为它只改一个开关，不改数据格式。
 
 ---
 
