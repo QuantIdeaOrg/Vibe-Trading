@@ -42,6 +42,31 @@ def register_research_lab_routes(app: FastAPI, require_auth, require_write_auth)
         task.add_done_callback(_TASKS.discard)
         return state
 
+    @app.post(
+        "/api/research-lab/jobs/{job_id}/retry",
+        dependencies=[Depends(require_write_auth)],
+        status_code=202,
+    )
+    async def retry(job_id: str):
+        """Re-run a failed job under the same id.
+
+        Same id rather than a new one: the request never changed, so a second
+        job would be the same run twice in the list with neither copy
+        authoritative.
+        """
+        if len(_TASKS) >= _MAX_WORKERS:
+            raise HTTPException(429, "Two research jobs are already running; retry after one finishes")
+        try:
+            state = await asyncio.to_thread(service.retry_job, job_id)
+        except (ValueError, OSError) as exc:
+            # 409, not 500: the request is well formed and the answer is a rule
+            # about the job's current state, which the caller can act on.
+            raise HTTPException(409, str(exc)) from exc
+        task = asyncio.create_task(asyncio.to_thread(service.execute_job, job_id))
+        _TASKS.add(task)
+        task.add_done_callback(_TASKS.discard)
+        return state
+
     @app.get("/api/research-lab/jobs", dependencies=[Depends(require_auth)])
     async def list_jobs(action: str | None = None, limit: int = 20):
         """Recent jobs, newest first.

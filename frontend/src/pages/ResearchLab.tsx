@@ -161,21 +161,18 @@ export function ResearchLab() {
     };
   }, [job?.id, job?.status]);
 
-  async function rerunJob(row: LabJob) {
-    // The stored request is the whole point of this action: a failed job is
-    // usually worth repeating unchanged, and retyping seven fields to find that
-    // out is what made people give up on a run that merely timed out.
-    const request = row.request;
-    if (!request) return;
+  async function retryJob(row: LabJob) {
+    // Retry, not re-submit. The job keeps its id: the request never changed, so
+    // a second job would be one run listed twice with neither copy
+    // authoritative. The server resets the state and starts the worker again.
+    if (!row.retryable) return;
     const current = ++generation.current;
     setSubmitting(true);
     setError(null);
     try {
-      const next = await api.startResearchLabJob(row.action, request);
+      const next = await api.retryResearchLabJob(row.id);
       if (generation.current !== current) return;
       setJob(next);
-      setAction(next.action);
-      history.replaceState(null, "", `?job=${encodeURIComponent(next.id)}`);
       const list = await api.listResearchLabJobs(undefined, 10);
       if (generation.current === current) setJobs(list);
     } catch (err) {
@@ -286,7 +283,7 @@ export function ResearchLab() {
         <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground" disabled={busy || (needsSource && !source)}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}{t(busy ? "researchLab.running" : "researchLab.start")}</button>
       </fieldset>
     </form>}
-    {action === "factor_mining" && <MiningJobs jobs={jobs.filter((row) => row.action === "factor_mining")} current={job?.id} busy={busy} onOpen={(id) => void openJob(id)} onRerun={(row) => void rerunJob(row)} />}
+    {action === "factor_mining" && <MiningJobs jobs={jobs.filter((row) => row.action === "factor_mining")} current={job?.id} busy={busy} onOpen={(id) => void openJob(id)} onRetry={(row) => void retryJob(row)} />}
     {(error || job?.error) && <p role="alert" className="rounded-lg border border-destructive/40 p-4 text-sm text-destructive">{error || job?.error}</p>}
     {busy && <p role="status" className="text-sm text-muted-foreground">{t("researchLab.running")} {job?.progress && `${job.progress.completed} / ${job.progress.total}`}</p>}
     {/* Per-round progress while the job runs. The loop writes round-N.json as
@@ -331,12 +328,12 @@ function summarizeRequest(request?: Record<string, unknown>): string {
  * and they had already drifted — the tool accepted `objective`, the form did
  * not expose it for a while.
  */
-function MiningJobs({ jobs, current, busy, onOpen, onRerun }: {
+function MiningJobs({ jobs, current, busy, onOpen, onRetry }: {
   jobs: LabJob[];
   current?: string;
   busy: boolean;
   onOpen: (id: string) => void;
-  onRerun: (row: LabJob) => void;
+  onRetry: (row: LabJob) => void;
 }) {
   const { t } = useTranslation();
   return <section className="rounded-xl border bg-card p-5">
@@ -365,17 +362,22 @@ function MiningJobs({ jobs, current, busy, onOpen, onRerun }: {
             <span>{summarizeRequest(row.request)}</span>
           </div>
         </button>
-        <button
-          type="button"
-          title={t("researchLab.rerun")}
-          aria-label={t("researchLab.rerun")}
-          disabled={busy || !row.request}
-          onClick={() => onRerun(row)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-40"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("researchLab.rerun")}
-        </button>
+        {/* Only for failures a retry can fix. A malformed request or a missing
+            dataset fails identically the second time, and offering a button
+            that cannot work turns one failed run into two. */}
+        {row.status === "failed" && row.retryable && (
+          <button
+            type="button"
+            title={t("researchLab.rerun")}
+            aria-label={t("researchLab.rerun")}
+            disabled={busy}
+            onClick={() => onRetry(row)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-40"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t("researchLab.rerun")}
+          </button>
+        )}
       </div>
     </li>)}</ul>}
   </section>;

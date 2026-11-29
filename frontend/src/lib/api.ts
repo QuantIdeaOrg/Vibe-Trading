@@ -681,6 +681,13 @@ export interface LabJob {
   /** Factor ids from round 1, for a one-line sense of the run's content. */
   factor_ids?: string[];
   /**
+   * Whether a second attempt could succeed.
+   *
+   * Only meaningful on `failed`, and only when true is a retry offered: a
+   * request that was malformed fails identically the second time.
+   */
+  retryable?: boolean | null;
+  /**
    * Per-round progress, present while a mining job runs.
    *
    * The loop writes round-N.json as each round finishes, so this fills in
@@ -931,6 +938,14 @@ export const api = {
   startResearchLabJob: (action: LabAction, body: Record<string, unknown>) =>
     request<LabJob>("/api/research-lab/jobs", { method: "POST", body: JSON.stringify({ action, request: body }) }),
   getResearchLabJob: (id: string) => request<LabJob>(`/api/research-lab/jobs/${encodeURIComponent(id)}`),
+  /**
+   * Re-run a failed job under the same id.
+   *
+   * Not a new job: the request never changed, so a second id would put one run
+   * in the list twice.
+   */
+  retryResearchLabJob: (id: string) =>
+    request<LabJob>(`/api/research-lab/jobs/${encodeURIComponent(id)}/retry`, { method: "POST" }),
   /**
    * Recent jobs, newest first.
    *

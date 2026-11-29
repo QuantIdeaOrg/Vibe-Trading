@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -90,6 +91,67 @@ def catalog() -> dict:
             if len(rows) >= 200:
                 break
     return {"runs": rows, "cases": list_cases()}
+
+
+#: Error fragments that point at the environment rather than the request.
+#:
+#: A retry re-runs the same request against the same data, so it can only help
+#: when the cause was temporary: a killed worker, a rate limit, a dropped
+#: connection. A malformed request or a missing dataset fails identically the
+#: second time, and offering a button that cannot work is worse than offering
+#: none — it turns one failed run into two.
+_TRANSIENT_MARKERS = (
+    "interrupted",
+    "timeout",
+    "timed out",
+    "rate limit",
+    "frequency",
+    "quota",
+    "connection",
+    "temporarily",
+    "too many requests",
+    "503",
+    "502",
+)
+
+
+def is_retryable(error: str | None) -> bool:
+    """Whether a failure could plausibly succeed on a second attempt.
+
+    Deliberately a message check rather than an exception-type check: the job
+    state is written by one process and read by another, sometimes after a
+    restart, so the only thing that survives is the text.
+
+    Args:
+        error: The recorded failure message.
+
+    Returns:
+        True when the message names a temporary cause.
+    """
+    text = (error or "").lower()
+    return any(marker in text for marker in _TRANSIENT_MARKERS)
+
+
+def _retryable(state: dict[str, Any], status: str | None = None) -> bool:
+    """Whether a job's failure could be fixed by running it again.
+
+    Falls back to inspecting the message when the field is absent. Jobs failed
+    by an earlier build have no ``retryable`` key, and reading that absence as
+    "no" would leave exactly the failures this feature exists for — an
+    interrupted worker — without a button.
+
+    Args:
+        state: Job state, possibly written before the field existed.
+        status: Effective status when the caller has already corrected it, as
+            the list does for a worker that died without writing a final state.
+
+    Returns:
+        True when a retry is worth offering.
+    """
+    if state.get("retryable") is not None:
+        return bool(state["retryable"])
+    effective = status or state.get("status")
+    return effective == "failed" and is_retryable(state.get("error"))
 
 
 def create_job(action: str, payload: dict[str, Any]) -> dict:
@@ -254,6 +316,10 @@ def list_jobs(action: str | None = None, limit: int = 20) -> list[dict]:
                 "created_at": state.get("created_at"),
                 "request": state.get("request") or {},
                 "error": state.get("error"),
+                # Whether a retry could help. Passed the corrected status so a
+                # job whose worker died is judged on what it now is, not on the
+                # running state it was frozen in.
+                "retryable": _retryable(state, status),
                 "round_count": len(round_files),
                 "headline": headline,
                 "factor_ids": factor_ids,
@@ -289,9 +355,13 @@ def get_job(identifier: str) -> dict:
                 finished_at=datetime.fromtimestamp(report_path.stat().st_mtime, timezone.utc).isoformat(),
             )
         else:
+            # A killed worker is always retryable: nothing about the request or
+            # the data was at fault. The message no longer tells the reader to
+            # start a new job, because the retry runs this one again.
             state.update(
                 status="failed",
-                error="Research worker was interrupted; start a new job to rerun the saved request.",
+                error="Research worker was interrupted before finishing.",
+                retryable=True,
                 finished_at=datetime.now(timezone.utc).isoformat(),
             )
         _write(path, state)
@@ -369,10 +439,61 @@ def execute_job(identifier: str) -> dict:
     except Exception as exc:
         from src.tools.redaction import redact_text
 
-        state.update(status="failed", error=redact_text(str(exc)))
+        message = redact_text(str(exc))
+        state.update(status="failed", error=message, retryable=is_retryable(message))
     state["finished_at"] = datetime.now(timezone.utc).isoformat()
     _write(root / "study.json", state)
     (root / "execution.lock").unlink(missing_ok=True)
+    return state
+
+
+def retry_job(identifier: str) -> dict:
+    """Reset a failed job so it runs again under the same id.
+
+    The same job, not a copy. The request is unchanged, the artifacts land in
+    the same directory, and any link already pointing at the job stays valid.
+    Creating a second job for a retry would put the same run in the list twice
+    with neither copy authoritative — and the reader would have to work out
+    which one to believe.
+
+    Args:
+        identifier: Job to retry.
+
+    Returns:
+        The reset state, ready for ``execute_job``.
+
+    Raises:
+        ValueError: The job is missing, not failed, or failed for a reason that
+            a second attempt cannot change.
+    """
+    if not re.fullmatch(r"[a-f0-9]{32}", identifier):
+        raise ValueError("invalid research job identifier")
+    root = job_root(identifier)
+    state = get_job(identifier)
+    if state["status"] != "failed":
+        raise ValueError(f"only a failed job can be retried, not {state['status']}")
+    if not _retryable(state):
+        raise ValueError(
+            f"this failure cannot be fixed by retrying: {state.get('error') or 'unknown reason'}"
+        )
+
+    # Clear what the failed attempt left behind. The lock would otherwise make
+    # execute_job skip the run, and a stale round-N.json would let the report
+    # mix rounds from two attempts.
+    (root / "execution.lock").unlink(missing_ok=True)
+    (root / "report.json").unlink(missing_ok=True)
+    shutil.rmtree(root / "mining", ignore_errors=True)
+
+    state.update(
+        status="pending",
+        error=None,
+        retryable=None,
+        progress=None,
+        finished_at=None,
+        result=None,
+        owner_pid=os.getpid(),
+    )
+    _write(root / "study.json", state)
     return state
 
 
