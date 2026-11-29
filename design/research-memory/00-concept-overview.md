@@ -181,6 +181,8 @@ The reasoning was that range variance reflects inventory noise. Do you agree?
 | 生成前引导 | ⚠️ 一段空模板 | 三段语气 | `05 §4` |
 | `expected_direction` | ⚠️ 正文有、evidence 无 | 两处都有 | `05 §3.2` |
 | `next_step` | ✅ 6 条机制都有 | 沿用 | `02` |
+| 机制库存储 | ⚠️ Python 常量，改机制要发版 | YAML + git，可 PR 评审 | `05 §9` |
+| 团队共享 | ❌ 知识在代码和本地 SQLite 里 | 机制库走 git；artifact 待定 | `03 §8` |
 
 ## 7. 一句话
 
@@ -189,6 +191,8 @@ The reasoning was that range variance reflects inventory noise. Do you agree?
 **去重**：方向靠 `mechanism_id`，实现靠 `code_hash` 加值相关性，**两层键不同、不能合并**。
 
 **防重复搜索**：生成前用三段语气引导（同条件硬禁、跨条件软提、上一轮要它表态），生成后用 `code_hash` 和相关性把关，**两道门缺一不可**。
+
+**团队共享**：机制库（几十条、需评审）走 git，artifact（上千条、自动生成）走共享存储。**共享时必须带 `data_version`**——两个人数据版本不同，同一个机制的 IC 会不同，会为「同一个结论」争论而其实数据不一样（`03 §8`）。
 
 ## 8. 读下去的顺序
 
