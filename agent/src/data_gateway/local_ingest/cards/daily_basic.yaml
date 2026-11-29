@@ -1,0 +1,154 @@
+name: daily_basic
+title: 每日估值指标
+card_version: 2
+
+grain: >-
+  一行 = 一只股票在一个交易日的估值与股本快照。
+  只覆盖股票：指数与场内基金不在 tushare ``daily_basic`` 的范围内，
+  所以这张表不能当作全市场面板使用。
+  ``pe``/``pb``/``ps``/``dv`` 在亏损或不分红时为负或空，那是真实值而非缺失，
+  下游做截面排序前必须自己决定怎么处理。
+
+primary_key:
+  - stock_code
+  - trade_date
+
+time:
+  field: trade_date
+  type: DATE
+  format: YYYY-MM-DD
+  timezone: Asia/Shanghai
+
+caliber:
+  adjustment: not_applicable
+  volume_unit: 万股
+  amount_unit: 万元
+
+source_strategy:
+  history: "tushare:daily_basic"       # 按 trade_date 返回全市场
+
+columns:
+  - name: stock_code
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 标的代码（000001.SZ），取自 tushare ts_code
+
+  - name: trade_date
+    dtype: DATE
+    unit: not_applicable
+    nullable: false
+    semantics: 交易日
+
+  - name: close
+    dtype: DOUBLE
+    unit: 元
+    nullable: true
+    semantics: 当日收盘价。与 daily_kline 的 raw close 同源，未复权
+
+  - name: turnover_rate
+    dtype: DOUBLE
+    unit: 百分比
+    nullable: true
+    semantics: 换手率（以总股本计）
+
+  - name: turnover_rate_f
+    dtype: DOUBLE
+    unit: 百分比
+    nullable: true
+    semantics: 换手率（以自由流通股本计）
+
+  - name: volume_ratio
+    dtype: DOUBLE
+    unit: 倍
+    nullable: true
+    semantics: 量比。上游自算，口径未公开，仅作参考
+
+  - name: pe
+    dtype: DOUBLE
+    unit: 倍
+    nullable: true
+    semantics: 市盈率（总市值 / 净利润）
+
+  - name: pe_ttm
+    dtype: DOUBLE
+    unit: 倍
+    nullable: true
+    semantics: 市盈率（TTM）。亏损时为空
+
+  - name: pb
+    dtype: DOUBLE
+    unit: 倍
+    nullable: true
+    semantics: 市净率
+
+  - name: ps
+    dtype: DOUBLE
+    unit: 倍
+    nullable: true
+    semantics: 市销率
+
+  - name: ps_ttm
+    dtype: DOUBLE
+    unit: 倍
+    nullable: true
+    semantics: 市销率（TTM）
+
+  - name: dv_ratio
+    dtype: DOUBLE
+    unit: 百分比
+    nullable: true
+    semantics: 股息率。不分红时为空
+
+  - name: dv_ttm
+    dtype: DOUBLE
+    unit: 百分比
+    nullable: true
+    semantics: 股息率（TTM）
+
+  - name: total_share
+    dtype: DOUBLE
+    unit: 万股
+    nullable: true
+    semantics: 总股本
+
+  - name: float_share
+    dtype: DOUBLE
+    unit: 万股
+    nullable: true
+    semantics: 流通股本
+
+  - name: free_share
+    dtype: DOUBLE
+    unit: 万股
+    nullable: true
+    semantics: 自由流通股本
+
+  - name: total_mv
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 总市值
+
+  - name: circ_mv
+    dtype: DOUBLE
+    unit: 万元
+    nullable: true
+    semantics: 流通市值
+
+  - name: source
+    dtype: VARCHAR
+    unit: not_applicable
+    nullable: false
+    semantics: 数据来源（当前仅 tushare）
+
+pit:
+  available: same_day_close
+  lag_days: 1
+
+freshness:
+  cadence: daily
+  warn_after_days: 3
+
+# 与 moneyflow 同量级：沪深两市约 5000–5600 只；北交所覆盖不全，故下界放宽。
+row_bounds: [1000, 8000]

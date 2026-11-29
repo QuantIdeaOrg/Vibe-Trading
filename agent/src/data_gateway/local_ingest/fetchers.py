@@ -455,6 +455,22 @@ def fetch_moneyflow(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
     return normalised.reindex(columns=card.column_names)
 
 
+def fetch_daily_basic(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
+    """Fetch one day of per-stock valuation and share-count snapshot.
+
+    Stock-only: tushare's ``daily_basic`` has no rows for indices or listed
+    funds, so this dataset is narrower than the panel datasets beside it. That
+    is not a gap to fill — a valuation ratio has no meaning for an index.
+
+    Values are stored exactly as delivered, including negative ``pe`` for
+    loss-making companies. Substituting zero or NaN there would turn a real
+    number into a missing one and quietly change every cross-sectional ranking
+    that uses it.
+    """
+    frame = _tushare_client().daily_basic(trade_date=trade_date.replace("-", ""))
+    return _normalise_tushare(frame, card).reindex(columns=card.column_names)
+
+
 def fetch_adj_factor(trade_date: str, *, card: DatasetCard) -> pd.DataFrame:
     """Fetch one day of cumulative adjustment factors for the whole market."""
     frame = _tushare_client().adj_factor(trade_date=trade_date.replace("-", ""))
@@ -669,6 +685,7 @@ _FETCHERS: dict[str, Callable[..., pd.DataFrame]] = {
     "block_trades": fetch_block_trades,
     "southbound": fetch_southbound,
     "moneyflow": fetch_moneyflow,
+    "daily_basic": fetch_daily_basic,
     "adj_factor": fetch_adj_factor,
     "daily_kline": fetch_daily_kline,
     "security_master": fetch_security_master,
