@@ -202,9 +202,9 @@ run_bench_strict(
 
 ```python
 def decide_action(candidate, trace) -> str:
-    # L1 修
-    if not candidate.compile.ok:
-        return "repair" if candidate.compile.attempts < 2 else "discard"
+    # L1 修（生成/校验失败）
+    if not candidate.validate.ok:
+        return "repair" if candidate.validate.attempts < 2 else "discard"
 
     v = candidate.evaluate.verdict
     if v == "confirmed_alive":  return "keep"
@@ -238,13 +238,13 @@ def decide_action(candidate, trace) -> str:
 
 ```
 ① propose      LLM 产出 5–10 个假设
-② specify      LLM 写 DSL 表达式
-③ compile      代码编译（失败 → repair）
-④ evaluate     代码跑 run_bench_strict
-⑤ transform    ← 新增：对"方向对但弱"的候选跑精炼管道
+② generate     LLM 写 .py 因子模块（原 "specify 写 DSL"）
+③ validate     代码校验 AST + __alpha_meta__（失败 → repair）
+④ evaluate     代码跑 run_bench 粗筛 → 通过的走 run_bench_strict
+⑤ transform    对"方向对但弱"的候选跑精炼管道
                   （6 个变体 → 每个评估 → 取最优但须过 OOS）
-⑥ combine      ← 新增：轮末对 alive 因子做合成尝试
-⑦ reflect      ← 新增：整轮全灭时反思，产出下一轮约束
+⑥ combine      轮末对 alive 因子做合成尝试
+⑦ reflect      整轮全灭时反思，产出下一轮约束
 ⑧ select       代码汇总，写入 trace
 ```
 
@@ -267,6 +267,8 @@ def decide_action(candidate, trace) -> str:
 **只有"因子间正交化"需要新写**（约 40 行：用其余因子回归当前因子取残差）。
 
 ## 10. 分阶段
+
+> R1–R5 与主线的对应关系见 `03 §7.1.1`（统一视图），以及 `03 §7.1.2`（为何 R1 先于 K1）。
 
 | 期 | 内容 | 验收 |
 |---|---|---|

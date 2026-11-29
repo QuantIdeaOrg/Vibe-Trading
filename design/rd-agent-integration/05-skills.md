@@ -1,5 +1,12 @@
 # 05 · factor_mining 需要的 skill
 
+> ⚠ **本文的 `factor-dsl` 部分已作废**：`03 §7.0.1` 的 P0b 实测显示，LLM 直接写 `.py`
+> 的一次通过率是 **90%**（10 个假设，含 5 个复杂因子），修复后 100%。DSL 编译器取消，
+> 配套的语法教学 skill 也就没有存在意义。
+>
+> **仍然有效的是 `factor-mining`**（§5）：它讲的是"怎么提出值得验证的假设"，
+> 与因子怎么写无关。阅读时可跳过 §4。
+
 > 前提：`03` 选了「自建循环 + DSL 编译」，`04` 定了界面落点。本文只回答一件事——
 > 循环里每一步需要的知识，哪些已有、哪些要新建。
 
@@ -7,22 +14,26 @@
 
 **循环是代码编排的，不是 LLM 自由发挥的。**
 
-`03 §6.3` 的六步里，`compile` / `evaluate` / `feedback` 三步**完全由代码执行**，LLM 只参与
-`propose`（提假设）和 `specify`（写表达式）两步。
+`03 §6.3` 的八步里，`validate` / `evaluate` / `transform` / `combine` / `feedback` / `select`
+**完全由代码执行**，LLM 只参与 `propose`（提假设）和 `generate`（写代码）两步。
 
 所以 skill 的定位不是"教 LLM 怎么走完整流程"，而是**给这两个步骤提供知识**：
 
 | 步骤 | 谁做 | 需要什么知识 | 靠什么提供 |
 |---|---|---|---|
-| ① propose | LLM | 什么假设值得验证 | **新 skill** |
-| ② specify | LLM | DSL 怎么写 | **新 skill** |
-| ③ compile | 代码 | 语法规则 | 代码（解析器） |
+| ① propose | LLM | 什么假设值得验证 | **新 skill（本文唯一要建的）** |
+| ② generate | LLM | 怎么写一个合规因子 | **few-shot：429 个现成 zoo 因子** |
+| ③ validate | 代码 | AST 白名单 + 契约 | 代码（`test_alpha_purity` + `AlphaMeta`） |
 | ④ evaluate | 代码 | IC/IR 判据 | 代码（`run_bench_strict`） |
-| ⑤ feedback | 代码 | — | — |
-| ⑥ select | 代码 | 阈值 | 代码（`StrictThresholds`） |
+| ⑤ transform | 代码 | 变换动作 | 代码（`ACTIONS` 注册表，`07`） |
+| ⑥ combine | 代码 | 合成方法 | 代码（`07 §4`） |
+| ⑦ reflect | LLM | 失败归因 | 复用 `factor-mining`，不另建 |
+| ⑧ select | 代码 | 阈值 | 代码（`StrictThresholds`） |
 
-**因此只需 2 个新 skill**，而不是 6 个（每步一个）。这是本文最重要的结论——避免把流程知识
-错配成 prompt 文本。
+**因此只需 1 个新 skill**，而不是 8 个（每步一个）——避免把流程知识错配成 prompt 文本。
+
+> 原设计是 2 个（多一个 `factor-dsl` 教 DSL 语法）。P0b 证明写 `.py` 不需要专门教学，
+> 所以少了那一个。
 
 ## 2. 现有 skill 的边界（可复用清单）
 
@@ -53,94 +64,23 @@ IC mean > 0.10  异常高，查前视偏差
 | 什么因子算好 | ✅ `factor-research` | 复用 |
 | 怎么查重 | ✅ `alpha-zoo` | 复用 |
 | 怎么合成 | ✅ `multi-factor` | 复用 |
-| **DSL 语法与算子语义** | ❌ **完全没有** | **新建 `factor-dsl`** |
+| ~~DSL 语法与算子语义~~ | ~~❌ 完全没有~~ | **不再需要**（P0b：直接写 `.py`） |
 | **怎么提出值得验证的假设** | ⚠️ 只在 swarm preset 的 prompt 里，不在 skill 里 | **新建 `factor-mining`** |
 | 怎么避免同质化 | ❌ 无 | 并入 `factor-mining` |
 | 晋级 review 标准 | ❌ 无 | 并入 `factor-mining`（见 §6） |
 
-## 4. 新 skill 一：`factor-dsl`
+## 4. `factor-dsl`：不做
 
-**定位**：表达式语言的规格书。LLM 在 `specify` 步骤加载，写表达式前必读。
+DSL 编译器取消，配套的语法教学 skill 一并取消。
 
-```yaml
-name: factor-dsl
-category: analysis
-description: 因子表达式 DSL 的语法、算子清单与常见错误；写表达式前必读
-```
+**依据**：`03 §7.0.1` 实测，LLM 直接写 `.py` 的一次通过率 **9/10 = 90%**，
+一次修复后 **10/10 = 100%**。既然不需要一门新语言，教它语法的文档就没有存在意义。
 
-### 章节结构
+**省下**：约 220 行语法文档 + 30 行算子白名单一致性测试。
 
-```markdown
-# Factor DSL
+写代码所需的上下文由现成的 429 个 zoo 因子提供——它们就是最好的 few-shot 示例。
 
-## Purpose
-为什么用表达式而不是自由写 Python：输出空间受限 → 生成成功率高；
-编译器保证产物一定通过 AST 闸门。
-
-## Grammar
-表达式 := term (('+'|'-') term)*
-term   := factor (('*'|'/') factor)*
-factor := NUMBER | FIELD | CALL | '(' 表达式 ')'
-CALL   := name '(' 参数列表 ')'
-FIELD  := $close | $open | $high | $low | $volume | $vwap | $amount | $returns
-
-## Operators
-（表格：名称 / 签名 / 语义 / NaN 行为 / 对应 base.py 函数）
-
-### 时序
-ts_mean(x, n)     滚动均值        → ts_mean
-ts_std(x, n)      滚动标准差      → ts_std
-ts_sum(x, n)      滚动求和        → ts_sum
-ts_max / ts_min   滚动极值        → ts_max / ts_min
-ts_rank(x, n)     时序分位        → ts_rank
-ts_argmax / ts_argmin              → ts_argmax / ts_argmin
-ref(x, n)         滞后 n 期        → ref（n>=1，禁止负值）
-delta(x, n)       x - ref(x, n)   → delta
-
-### 相关
-ts_corr(x, y, n)  滚动相关        → ts_corr
-ts_cov(x, y, n)   滚动协方差      → ts_cov
-
-### 截面
-rank(x)           截面排名        → rank
-zscore(x)         截面标准化      → zscore
-scale(x, a=1)     截面缩放        → scale
-
-### 变换
-abs / log / sign                  → 新增包装
-signed_power(x, p)                → signed_power
-decay_linear(x, n) 线性衰减加权    → decay_linear
-
-### 条件
-greater(x, y) / less(x, y)        返回 0/1，NaN 传播（不得当 False）
-if_else(cond, a, b)               条件选择
-
-## Complete Examples
-5–10 条 Alpha101 公式 + 对应的 DSL 写法 + 编译后的代码片段
-
-## Common Errors
-- ref 用了负数（前视）
-- 窗口 < 1 或非整数
-- 引用了不存在的字段（$pe 之类）
-- 除以可能为 0 的量（应包 safe_div 或由编译器自动处理）
-- 输出里出现了中文字段名
-
-## Output Contract
-propose 阶段必须返回 JSON：
-{"hypothesis": "...", "economic_logic": "...", "expression": "...",
- "expected_ic_sign": "positive|negative", "expected_ic_range": [0.02, 0.06],
- "data_requirements": ["$close", "$volume"]}
-```
-
-### 为什么这个 skill 必须存在
-
-DSL 是本项目**新定义**的语言，模型训练数据里没有。不提供规格就要求 LLM 写，成功率会很低。
-这份文档相当于给模型一份"语法手册 + 示例集"。
-
-**它同时是编译器的对外说明**：`dsl/operators.py` 的白名单与这份文档的算子表必须一致，
-建议加一个测试断言两者同步。
-
-## 5. 新 skill 二：`factor-mining`
+## 5. `factor-mining`（唯一要建的 skill）
 
 **定位**：一轮循环里"想什么"的方法论。LLM 在 `propose` 步骤加载。
 
@@ -233,8 +173,8 @@ description: 假设驱动的因子挖掘方法论：如何提出值得验证的�
 | 与"什么算好假设"高度相关 | 一个 skill 里形成闭环更好 |
 | 总篇幅可控 | 并入后约 150 行，仍属"可一次读完"的范围 |
 
-同理没建 `factor-compile`（编译器说明）——编译器是代码，LLM 不需要读它的规则；
-它只需要读 DSL 语法（`factor-dsl`）。
+同理没建 `factor-compile`（校验规则说明）——AST 闸门与 `AlphaMeta` 是代码，
+LLM 不需要读它们的实现，只需要在写错时被拒绝、拿到错误信息。
 
 ## 7. 加载时机（谁在什么时候调 `load_skill`）
 
@@ -242,18 +182,21 @@ description: 假设驱动的因子挖掘方法论：如何提出值得验证的�
 循环启动
   ├─ 加载 factor-mining（方法论）          ← 常驻本轮，可缓存
   └─ 每轮 propose
-       ├─ alpha-zoo（查重，可选）          ← 若需要看现有因子
-       └─ factor-dsl（写表达式前）          ← 每轮都可能需要
+       └─ alpha-zoo（查重，可选）          ← 若需要看现有因子
 
-每轮 specify → factor-dsl（同上，通常已在上下文里）
+每轮 generate → 不加载 skill，靠现成的 429 个 zoo 因子做 few-shot
+每轮 repair   → 不加载 skill，错误信息直接回灌
 每轮 select   → 不加载，代码按 StrictThresholds 判定
 ```
 
 **注意**：`load_skill` 是工具调用，会占 turn。所以循环实现里应该：
 
 - `factor-mining` 在**第一轮之前**加载一次，之后靠对话历史保留
-- `factor-dsl` 同理，只在第一轮加载
-- 不要每轮都调 —— 那会让 5 轮循环多出 10 次工具调用
+- **不要每轮都调** —— 那会让 5 轮循环多出 5 次工具调用
+- 写代码不需要 skill：`src/factors/zoo/` 里的 429 个文件就是最好的模板示例
+
+> 原设计里还有一步 `每轮 specify → factor-dsl`。DSL 取消后这一步消失，
+> 写代码所需的上下文由 few-shot 示例提供（P0b 实测证明了这样够用）。
 
 ## 8. 与现有 system prompt 机制的关系
 
@@ -261,15 +204,16 @@ description: 假设驱动的因子挖掘方法论：如何提出值得验证的�
 
 | 层 | 内容 |
 |---|---|
-| system prompt 的 `## Skills` 段 | 只多两行摘要（约 100 字节） |
+| system prompt 的 `## Skills` 段 | 只多一行摘要（约 60 字节） |
 | `load_skill` 按需读 | 全文 |
 
-两行摘要建议：
+摘要建议：
 
 ```
-  - factor-dsl: 因子表达式 DSL 的语法、算子清单与常见错误；写表达式前必读
   - factor-mining: 假设驱动的因子挖掘方法论：如何提假设、避免同质化、晋级标准
 ```
+
+> 原设计是两行（多一行 `factor-dsl`）。DSL 取消后只剩一行——这也是省下的成本之一。
 
 **摘要要包含"什么时候用"**，因为 LLM 只看得到这一行来判断要不要加载。
 
@@ -277,17 +221,17 @@ description: 假设驱动的因子挖掘方法论：如何提出值得验证的�
 
 | 文件 | 内容 | 行数 |
 |---|---|---|
-| `src/skills/factor-dsl/SKILL.md` | 语法 + 算子表 + 示例 + 错误 | ~220 |
 | `src/skills/factor-mining/SKILL.md` | 方法论 + 反模式 + 晋级 | ~150 |
-| 两个 `frontmatter` | `name` / `category` / `description` | — |
-| 一致性测试 | `operators.py` 白名单 == `factor-dsl` 算子表 | ~30 |
+| `frontmatter` | `name` / `category` / `description` | — |
 
-**合计约 400 行**，全部是文档，无逻辑代码。
+**约 150 行，全部是文档，无逻辑代码。**
 
-## 10. 一个待定项
+原来还计划了 `factor-dsl`（~220 行语法教学）+ 一条算子白名单一致性测试（~30 行），
+两者随 DSL 一起取消。省下的主要是"教模型怎么写"的成本——P0b 说明它不需要被教。
 
-`factor-dsl` 的示例集用**英文还是中文**？现有 skill 的正文以英文为主
-（`factor-research`、`strategy-generate` 都是），但 `description` 与部分说明是中文。
+## 10. 语言：正文英文
 
-建议：**正文英文 + 关键术语中英对照**，与现有 85 个 skill 保持一致；
-表达式与代码块本身与语言无关。
+`factor-mining` 的正文用**英文**，与现有 85 个 skill 保持一致
+（`factor-research`、`strategy-generate`、`backtest-diagnose` 的正文都是英文）。
+
+`description` 可以中英混排——它只进 system prompt 的一行摘要，读者是 LLM 与中文用户。
