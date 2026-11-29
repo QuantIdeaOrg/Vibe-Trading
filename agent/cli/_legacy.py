@@ -5811,6 +5811,10 @@ def _build_parser() -> argparse.ArgumentParser:
     from src.factor_mining.cli import add_subparser as _add_factor_mining_subparser
     _add_factor_mining_subparser(subparsers)
 
+    # Local warehouse coverage and backfill
+    from src.data_gateway.local_ingest.cli import add_subparser as _add_local_ingest_subparser
+    _add_local_ingest_subparser(subparsers)
+
     # Scheduled-research playbook templates (list / show / create)
     from cli.commands.research_playbook import add_subparser as _add_playbook_subparser
     _add_playbook_subparser(subparsers)
@@ -6504,6 +6508,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "factor-mining":
         from src.factor_mining.cli import dispatch as _factor_mining_dispatch
         return _coerce_exit_code(_factor_mining_dispatch(args))
+    if args.command == "local-ingest":
+        from src.data_gateway.local_ingest.cli import dispatch as _ingest_dispatch
+        return _coerce_exit_code(_ingest_dispatch(args))
     if args.command == "playbook":
         from cli.commands.research_playbook import dispatch as _playbook_dispatch
         return _coerce_exit_code(_playbook_dispatch(args))
