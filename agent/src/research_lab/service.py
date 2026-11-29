@@ -24,6 +24,30 @@ from src.research_lab.models import REQUEST_MODELS
 #: request *has* the field and whether the action *needs* it are different
 #: questions.
 SOURCE_ACTIONS = frozenset({"cost_sensitivity", "walk_forward", "replay"})
+
+
+def _panel_as_of() -> str:
+    """Last session the local warehouse holds, for artifact provenance.
+
+    Recorded as the data cutoff rather than the wall-clock date on purpose: on a
+    Sunday the warehouse still ends on Friday, and a record claiming Sunday data
+    would misrepresent when the numbers were measured.
+
+    Returns:
+        ``YYYY-MM-DD``, or today's date when the warehouse cannot be read.
+    """
+    from datetime import date
+
+    try:
+        from src.data_gateway.local_ingest import reader
+        from src.data_gateway.local_ingest.settings import load_settings
+
+        stats = reader.stats("daily_kline", settings=load_settings())
+        if stats.latest:
+            return str(stats.latest)
+    except Exception:  # noqa: BLE001 - provenance is a nicety, not a precondition
+        pass
+    return date.today().isoformat()
 from src.utils.process import pid_is_running
 
 
@@ -426,6 +450,19 @@ def execute_job(identifier: str) -> dict:
             # has no reason to know about the lab's wire format, so it is added
             # here rather than inside the loop.
             result["kind"] = "factor_mining"
+
+            # Record each hypothesis as a research artifact. The report stays
+            # authoritative for this run; the artifacts are what survive it —
+            # without them a refuted idea exists only until the job directory is
+            # cleaned up, and the next propose call cannot know it was tried.
+            from src.factor_mining.artifacts import record_mining_artifacts
+
+            record_mining_artifacts(
+                job_id=identifier,
+                universe=request.universe,
+                rounds=result.get("rounds") or [],
+                data_as_of=_panel_as_of(),
+            )
         else:
             from evals.harness.suite import replay_run
 
