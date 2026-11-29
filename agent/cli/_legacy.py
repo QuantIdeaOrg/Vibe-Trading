@@ -5807,6 +5807,10 @@ def _build_parser() -> argparse.ArgumentParser:
     from src.research_lab.cli import add_subparser as _add_research_lab_subparser
     _add_research_lab_subparser(subparsers)
 
+    # Hypothesis-driven factor mining (propose -> generate -> evaluate loop)
+    from src.factor_mining.cli import add_subparser as _add_factor_mining_subparser
+    _add_factor_mining_subparser(subparsers)
+
     # Scheduled-research playbook templates (list / show / create)
     from cli.commands.research_playbook import add_subparser as _add_playbook_subparser
     _add_playbook_subparser(subparsers)
@@ -6497,6 +6501,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "research-lab":
         from src.research_lab.cli import dispatch as _research_lab_dispatch
         return _coerce_exit_code(_research_lab_dispatch(args))
+    if args.command == "factor-mining":
+        from src.factor_mining.cli import dispatch as _factor_mining_dispatch
+        return _coerce_exit_code(_factor_mining_dispatch(args))
     if args.command == "playbook":
         from cli.commands.research_playbook import dispatch as _playbook_dispatch
         return _coerce_exit_code(_playbook_dispatch(args))
