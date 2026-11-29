@@ -154,27 +154,39 @@ def similar(claim_text: str, k: int = 3) -> list[Mechanism]:
 
 与场景 2 相同，只是不限定主题。
 
-### 渲染：两段，只给结论
+### 渲染：三段，语气随 scope 匹配度变化
+
+`04 §8.4` 的结论：**措辞的强度应当由 scope 是否匹配决定**，而不是统一用「禁止」。
 
 ```
-Avoid (tested, did not work):
-- ivol_puzzle         [refuted] 3 tests, best IC -0.0345
-                                → do not retry; the sign is stable and the
-                                  magnitude is 40% below threshold
-- vol_shock_baseline  [refuted] 6 tests, signs unstable across 5 windows
-                                → ratio variants exhausted; if you continue,
-                                  use volatility LEVEL, not a ratio
+Already tested under the same conditions (do not repeat):
+- vol_shock_vs_baseline  [refuted, csi300/5d] 6 tests, 5 windows, signs unstable
+                                → ratio variants exhausted; use the LEVEL instead
 
-Pursue (evidence points somewhere):
-- downside_asymmetry  [inconclusive] IC +0.023 twice, 90d too short
-                                → extend to csi500 + 2020-2026, keep 20d
-                                  window; do not change windows
-- overnight returns   [literature, unverified] Lou-Polk-Skouras (2019)
-                                → we tested overnight VARIANCE; the paper is
-                                  about overnight RETURN — retry as returns
+Tested elsewhere — may not apply to your target:
+- ivol_puzzle            [refuted on csi500/20d] ICS -0.0114
+                                → your target is csi300/5d; this does not settle it
+
+Last round: 「20日 Parkinson 波幅 / 收盘波幅」→ IC -0.0039, refuted at 88 sessions
+The reasoning was that range variance reflects inventory noise rather than
+information. Do you agree with that inference before proposing again?
 ```
 
-**约 110 tokens。** 比单段多 40，但多出来的部分正是「该往哪走」。
+**三段的语气不同，因为可信度不同**：
+
+| 段 | 条件 | 语气 |
+|---|---|---|
+| 一 | 同 universe、同 horizon、样本重叠 | **硬禁止**（"do not repeat"） |
+| 二 | scope 不匹配 | **软提示**（"may not apply"） |
+| 三 | 上一轮 | **要求判断**（"do you agree"） |
+
+第三段抄自 QuantaAlpha 的 `focus on the last one ... to see if you agree`：它不要求回避，要求**批判性继承**——比「不要重复」更能触发推理。
+
+**约 130 tokens**（比两段式多 20，因为多了 scope 标注）。这个成本换来的是：模型知道哪些禁令是绝对的、哪些只是参考。
+
+### 一个被推翻的假设
+
+本节初稿把 `refuted` 一律当作「不要重复」。读完 `04` 的源码分析后改了：**同条件下禁止是数据支持的，跨条件禁止是没有依据的**——把后者也写成禁令，等于让模型放弃一个可能成立的方向。
 
 ### 配比与预算的取舍
 
