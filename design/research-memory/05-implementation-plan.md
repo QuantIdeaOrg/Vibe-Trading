@@ -18,10 +18,20 @@ agent/src/research_artifacts/store.py    SQLite，CREATE TABLE IF NOT EXISTS
 agent/src/factor_mining/mechanisms.py    6 条机制（volatility），已有 next_step
 agent/src/factor_mining/artifacts.py     record_mining_artifacts()：一假设一条
 agent/src/factor_mining/prompts.py       PROPOSE_USER L53「Already in the zoo」单段语气
-agent/src/factor_mining/loop.py          _propose / _format_existing
+agent/src/factor_mining/loop.py          _propose / _format_existing / _write_module
 ```
 
 **缺的四样**：`mechanism_id` / `theme` + `tags` / `scope`（只有 universe，缺 horizon、period）/ `source`。
+
+**因子代码的现状**（实测 14 个 run）：
+
+```
+落盘位置   mining/zoo/experimental/<factor_id>.py    20 个文件，1.4KB/个
+内存       loop.py:399  candidate.code = code
+artifact   evidence 里只有 factor_id，无 code、无 code_hash
+```
+
+代码**没有丢**，但**结论和代码之间只有一条 id 字符串相连**。删掉那 14 个 study 目录，20 条结论就失去依据。详见 §3.1–§3.3。
 
 ## 1. 顺序与依赖
 
@@ -108,18 +118,95 @@ new           _map_candidate_to_mechanism()：候选 → mechanism_id
 
 **不做 LLM 归类**，理由：一轮有 2-5 个候选，每轮一次 LLM 调用只为分类，成本高于收益；而规则 1、2 在只有 6 条机制时命中率已经很高。等机制库超过 30 条再考虑。
 
+### 3.1 现状核实（2026-11-29）
+
+查了现有实现与 14 个真实 run：
+
+```
+因子代码         ✅ 已落盘：mining/zoo/experimental/<factor_id>.py
+                    实测 20 个文件，1.4KB/个，与 20 条 artifact 一一对应
+candidate.code   ✅ 内存里有，loop.py:399 赋值
+artifact 引用代码 ❌ evidence 里没有
+code_hash        ❌ 不存在
+expected_direction ⚠️ 正文有（_render 用了），evidence 里没有
+validate_error   ⚠️ 正文有（## Failure 段），evidence 里没有
+```
+
+**核心问题不是「代码没保存」，是「代码和结论之间没有链接」**：
+
+```
+study-<id>/mining/zoo/experimental/vol_shock_ratio_5d60d.py   1.4KB
+                    ↕ ← 这个对应关系只存在于 report.json 里
+artifact「vol_shock_vs_baseline」的 evidence: {factor_id: "vol_shock_ratio_5d60d"}
+                    ↑ 只有 id，没有代码
+```
+
+**删掉那 14 个 study 目录，20 条结论就全部失去依据。**
+
+### 3.2 evidence 要补的四个字段
+
+```python
+evidence = [{
+    "kind": "factor_backtest",
+    "run_id": job_id,
+    "factor_id": factor_id,
+    "code": "<因子模块源码>",          # 新增
+    "code_hash": "a3f2...",           # 新增
+    "expected_direction": "negative",  # 新增
+    "validate_error": None,            # 新增
+    "ic_mean": ..., "ic_count": ..., "verdict": ..., "round": ...,
+}]
+```
+
+**为什么存代码文本而不是路径**（QuantaAlpha 的做法）：
+
+> artifact 是索引，**索引不该依赖被索引的对象活着**。
+
+成本核算：1.4KB/个。按每天 10 次、每次 3 个候选，一年约 1 万条 × 1.4KB ≈ **14MB**，比一张 parquet 分区还小。
+
+**`code_hash` 是第二层去重，不能和 `mechanism_id` 合并**：
+
+```
+mechanism_id  判断「研究方向是否重复」     ivol_puzzle 试过了吗
+code_hash     判断「因子是否重复」         同一个 id 但代码改了吗
+```
+
+同一个 `factor_id`、不同代码 = **两个不同的因子**，机制去重会把它们误判为重复。
+
+**`expected_direction` 为什么重要**：
+
+```
+预期 negative，实际 IC +0.023   → 方向反了（符号错误，或机制理解错了）
+预期 negative，实际 IC -0.003   → 方向对，但太弱（参数/窗口问题）
+预期 negative，实际 IC -0.0345  → 方向对，幅度够（t 不显著）
+```
+
+三种情况对应完全不同的 `next_step`。`02` 里 `vol_of_vol` 写「换样本重测」而 `ivol_puzzle` 写「换 universe」，依据的就是这个判断——**但那个判断现在只存在于正文的一行文字里，没有结构化**。
+
+### 3.3 保留规则随之改变
+
+现在：`study-` 目录必须保留，否则代码丢失。
+
+改后：**artifact 写入后，`study-` 目录可以安全删除**。代码已在 evidence 里，`report.json` 里的逐轮细节才是那个目录唯一不可替代的部分。
+
 **验收**
 
 ```
 跑一次 volatility 主题的挖矿（2 轮 × 3 候选）
 → artifact 新增 ≤ 2 条（而不是 6 条）
-→ 每条 evidence 里 ≥ 1 个 factor_id
-→ 同机制再次运行，revision_number 递增，artifact 总数不变
+→ 每条 evidence 里 ≥ 1 个 factor_id，且带 code 与 code_hash
+→ content 里有「预期方向 vs 实际方向」一段
+→ 删除 study- 目录后，从 artifact 仍能读回完整代码
+
+同 factor_id 改代码后重跑
+→ code_hash 不同，判为新因子而非重复测试
 ```
 
 **风险**
 
 归并后单条 revision 的 `content` 变长（多个候选的结果）。控制办法：正文只写「本轮新增了哪些测试」，历史证据留在 `evidence` 数组，不重复写进正文。
+
+**代码文本会让 artifact 体积增加约 400 倍**（从 3 字节的 id 到 1.4KB 的源码）。这是有意的：从纯索引变成自包含记录，代价是一年十几 MB。
 
 ## 4. 阶段 3 · 检索 + 三段语气
 
