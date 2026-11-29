@@ -60,6 +60,11 @@ class _BuiltinAdapter:
             return {"kind": "event", "availability_mode": "filing_date"}
         if field.startswith("val:"):
             return {"kind": "market", "availability_mode": "session_date"}
+        if field.startswith("mf:"):
+            # Money flow is published after the close of the session it
+            # describes, so it is usable on the same bar as ``close`` — no
+            # filing lag, unlike ``fund:`` fields.
+            return {"kind": "market", "availability_mode": "session_date"}
         if field == "sector":
             return {"kind": "classification", "availability_mode": "effective_date"}
         if field in _PRICE_FIELDS:
@@ -179,6 +184,8 @@ def _source_for(field: str, metadata: Mapping[str, Any], universe: str) -> str |
         return str(metadata["fundamental_source"]) if metadata.get("fundamental_source") else None
     if field.startswith("val:"):
         return str(metadata["valuation_source"]) if metadata.get("valuation_source") else None
+    if field.startswith("mf:"):
+        return str(metadata["money_flow_source"]) if metadata.get("money_flow_source") else None
     price_sources = metadata.get("price_sources")
     if isinstance(price_sources, (list, tuple, set)) and price_sources:
         return ",".join(sorted(str(item) for item in price_sources))

@@ -73,9 +73,9 @@ def validate_columns_required(cols: list[str]) -> None:
         cols: Declared panel columns from ``__alpha_meta__``.
 
     Raises:
-        ValueError: If a column is neither a known price column nor a
-            ``fund:``-prefixed fundamental or ``val:``-prefixed valuation
-            column.
+        ValueError: If a column is neither a known price column nor belongs to
+            one of the open namespaces (``fund:`` fundamental, ``val:``
+            valuation, ``mf:`` money flow).
     """
     for column in cols:
         if column in _PRICE_COLS:
@@ -83,6 +83,8 @@ def validate_columns_required(cols: list[str]) -> None:
         if column.startswith("fund:"):
             continue
         if column.startswith("val:"):
+            continue
+        if column.startswith("mf:"):
             continue
         raise ValueError(f"unknown panel column: {column}")
 
@@ -110,10 +112,10 @@ class AlphaMeta(BaseModel):
     def validate_columns_required(cls, v: list[str]) -> list[str]:
         """Validate factor panel dependencies.
 
-        Price columns are fixed, while fundamental fields are an open namespace
-        under the ``fund:`` prefix and daily valuation fields are an open
-        namespace under the ``val:`` prefix. The runtime loader decides whether
-        a particular fundamental or valuation field can be populated.
+        Price columns are fixed, while three namespaces stay open: ``fund:``
+        (point-in-time fundamentals), ``val:`` (daily valuation) and ``mf:``
+        (per-stock money flow from the local warehouse). The runtime loader
+        decides whether a particular field can be populated.
 
         Args:
             v: Declared panel columns.
@@ -122,8 +124,8 @@ class AlphaMeta(BaseModel):
             The validated column list.
 
         Raises:
-            ValueError: If any column is outside the price set and the
-                ``fund:`` and ``val:`` namespaces.
+            ValueError: If any column is outside the price set and those three
+                namespaces.
         """
         validate_columns_required(v)
         return v

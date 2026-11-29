@@ -1041,6 +1041,26 @@ def _val_columns_required(registry: Any, alpha_ids: list[str], panel: dict) -> l
                    if column.startswith("val:") and column not in panel})
 
 
+def _mf_columns_required(registry: Any, alpha_ids: list[str], panel: dict) -> list[str]:
+    """Collect declared ``mf:*`` columns missing from the panel.
+
+    Mirrors :func:`_val_columns_required` rather than reusing it: money flow is
+    served from the local warehouse, so it has no universe guard the way ``val:``
+    (tushare ``daily_basic``, CN only) and ``fund:`` (SEC, US only) do.
+
+    Args:
+        registry: Registry holding the selected factors.
+        alpha_ids: Factors to evaluate.
+        panel: Observed price panel.
+
+    Returns:
+        Sorted ``mf:*`` column names not already present in the panel.
+    """
+    return sorted({column for aid in alpha_ids
+                   for column in (registry.get(aid).meta or {}).get("columns_required", [])
+                   if column.startswith("mf:") and column not in panel})
+
+
 def _attach_valuation_columns(
     enriched: dict, panel: dict, val_columns: list[str], start: str, end: str
 ) -> dict:
@@ -1080,6 +1100,51 @@ def _attach_valuation_columns(
             )
         enriched[column] = frame.reindex(index=close.index, columns=close.columns).where(close.notna())
     enriched["_meta"] = {**enriched.get("_meta", {}), "valuation_source": "tushare_daily_basic"}
+    return enriched
+
+
+def _attach_moneyflow_columns(
+    enriched: dict, panel: dict, mf_columns: list[str], start: str, end: str
+) -> dict:
+    """Attach ``mf:*`` columns read from the local dataset warehouse.
+
+    Same shape as :func:`_attach_valuation_columns`, different source: the
+    self-collected ``moneyflow`` dataset instead of tushare ``daily_basic``.
+
+    Point-in-time note: money flow is published after the session's close, so it
+    needs no lag — unlike ``fund:`` fields, which carry a filing lag.
+
+    Args:
+        enriched: Panel copy being extended.
+        panel: Observed price panel (source of the cross-section mask).
+        mf_columns: Declared ``mf:*`` columns to attach.
+        start: Period start (YYYY-MM-DD).
+        end: Period end (YYYY-MM-DD).
+
+    Returns:
+        The enriched panel.
+
+    Raises:
+        RuntimeError: If fewer than two stocks have data for a field, which
+            usually means the warehouse does not cover the requested period.
+    """
+    from backtest.loaders.moneyflow_loader import load_moneyflow_panel
+
+    close = panel["close"]
+    fields = [column.removeprefix("mf:") for column in mf_columns]
+    loaded = load_moneyflow_panel(
+        symbols=list(close.columns), fields=fields, start=start, end=end, index=close.index
+    )
+    for column, field in zip(mf_columns, fields):
+        frame = loaded.get(field)
+        if frame is None or frame.notna().any().sum() < 2:
+            raise RuntimeError(
+                f"money-flow field {field!r} has data for fewer than two stocks over "
+                f"{start}~{end}. The local warehouse covers 2024-01-02 onwards; collect "
+                "moneyflow for this window first (Data -> local datasets)."
+            )
+        enriched[column] = frame.reindex(index=close.index, columns=close.columns).where(close.notna())
+    enriched["_meta"] = {**enriched.get("_meta", {}), "money_flow_source": "local_warehouse"}
     return enriched
 
 
@@ -1173,24 +1238,29 @@ def _prepare_bench_panel(registry: Any, alpha_ids: list[str], panel: dict, unive
         RuntimeError: If fewer than two stocks have the required financial inputs.
     """
     columns = [column for column in _validate_bench_data_requirements(registry, alpha_ids, universe) if column not in panel]
+    # Each namespace has its own loader and its own lag policy, so they are
+    # collected separately: ``fund:`` is SEC-only (guarded above), ``mf:`` reads
+    # the local warehouse and has no universe restriction.
+    fund_columns = columns
+    mf_columns = _mf_columns_required(registry, alpha_ids, panel)
     val_columns = _val_columns_required(registry, alpha_ids, panel) if universe == "csi300" else []
     needs_sector = (
         universe == "csi300"
         and "sector" not in panel
         and any((registry.get(aid).meta or {}).get("requires_sector") for aid in alpha_ids)
     )
-    if not columns and not val_columns and not needs_sector:
+    if not fund_columns and not mf_columns and not val_columns and not needs_sector:
         return panel
 
     start, end = _parse_period(period)
     close = panel["close"]
     enriched = dict(panel)
-    if columns:
+    if fund_columns:
         from backtest.loaders.fundamentals_loader import load_fundamental_panel
 
-        fields = [column.removeprefix("fund:") for column in columns]
+        fields = [column.removeprefix("fund:") for column in fund_columns]
         loaded = load_fundamental_panel(symbols=list(close.columns), fields=fields, start=start, end=end, pit=True, index=close.index)
-        for column, field in zip(columns, fields):
+        for column, field in zip(fund_columns, fields):
             frame = loaded.get(field)
             if frame is None or frame.notna().any().sum() < 2:
                 raise RuntimeError(f"SEC field {field!r} has data for fewer than two stocks. Check SEC connectivity and filing coverage for this period.")
@@ -1198,6 +1268,8 @@ def _prepare_bench_panel(registry: Any, alpha_ids: list[str], panel: dict, unive
             # on t+1; the engine's separate next-bar execution is unchanged.
             enriched[column] = frame.reindex(index=close.index, columns=close.columns).shift(1)
         enriched["_meta"] = {**enriched.get("_meta", {}), "fundamental_source": "sec", "fundamental_pit": True, "fundamental_pit_lag_bars": 1}
+    if mf_columns:
+        enriched = _attach_moneyflow_columns(enriched, panel, mf_columns, start, end)
     if val_columns:
         enriched = _attach_valuation_columns(enriched, panel, val_columns, start, end)
     if needs_sector:
