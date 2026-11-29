@@ -484,6 +484,11 @@ def retry_job(identifier: str) -> dict:
     (root / "report.json").unlink(missing_ok=True)
     shutil.rmtree(root / "mining", ignore_errors=True)
 
+    # `request` is deliberately absent from this update. It holds what the run
+    # was asked for — including `user_prompt`, the operator's own wording, which
+    # no other field can reconstruct: `theme` and `exclude_themes` are the
+    # model's reading of that sentence, and they lose what it actually said.
+    # Resetting them would make a retry look like a fresh, unexplained attempt.
     state.update(
         status="pending",
         error=None,
