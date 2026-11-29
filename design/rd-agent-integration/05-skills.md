@@ -21,8 +21,8 @@
 
 | 步骤 | 谁做 | 需要什么知识 | 靠什么提供 |
 |---|---|---|---|
-| ① propose | LLM | 什么假设值得验证 | **新 skill（本文唯一要建的）** |
-| ② generate | LLM | 怎么写一个合规因子 | **few-shot：429 个现成 zoo 因子** |
+| ① propose | LLM | 什么假设值得验证 | **新 skill：`factor-mining`** |
+| ② generate | LLM | 怎么写一个合规因子 | **新 skill：`factor-authoring`** + few-shot（478 个现成因子） |
 | ③ validate | 代码 | AST 白名单 + 契约 | 代码（`test_alpha_purity` + `AlphaMeta`） |
 | ④ evaluate | 代码 | IC/IR 判据 | 代码（`run_bench_strict`） |
 | ⑤ transform | 代码 | 变换动作 | 代码（`ACTIONS` 注册表，`07`） |
@@ -30,10 +30,15 @@
 | ⑦ reflect | LLM | 失败归因 | 复用 `factor-mining`，不另建 |
 | ⑧ select | 代码 | 阈值 | 代码（`StrictThresholds`） |
 
-**因此只需 1 个新 skill**，而不是 8 个（每步一个）——避免把流程知识错配成 prompt 文本。
+**因此只需 2 个新 skill**——`factor-mining` 与 `factor-authoring`，而不是 8 个（每步一个），
+避免把流程知识错配成 prompt 文本。
 
-> 原设计是 2 个（多一个 `factor-dsl` 教 DSL 语法）。P0b 证明写 `.py` 不需要专门教学，
-> 所以少了那一个。
+> 原设计也是 2 个，但其中一个换了：那时是 `factor-dsl`（教 DSL 语法），
+> 现在是 `factor-authoring`（列校验真正会拒绝的错误）。
+>
+> **P0b 的教训是"结构可以靠 few-shot 学会，显式契约不行"**——10 个假设里 9 个一次通过，
+> 唯一失败的是 `sector` 该用 `requires_sector` 而不是 `columns_required`。
+> 所以 skill 的内容从"语法大全"缩到"契约清单"，行数从 220 降到 152。
 
 ## 2. 现有 skill 的边界（可复用清单）
 
@@ -69,18 +74,39 @@ IC mean > 0.10  异常高，查前视偏差
 | 怎么避免同质化 | ❌ 无 | 并入 `factor-mining` |
 | 晋级 review 标准 | ❌ 无 | 并入 `factor-mining`（见 §6） |
 
-## 4. `factor-dsl`：不做
+## 4. `factor-dsl` → `factor-authoring`（已完成，121 行）
 
-DSL 编译器取消，配套的语法教学 skill 一并取消。
+DSL 编译器取消，但**不是什么都不建**——换成了一份契约清单。
 
 **依据**：`03 §7.0.1` 实测，LLM 直接写 `.py` 的一次通过率 **9/10 = 90%**，
-一次修复后 **10/10 = 100%**。既然不需要一门新语言，教它语法的文档就没有存在意义。
+修复后 100%。所以"教一门新语言"没有必要——现成的 478 个 zoo 因子就是最好的 few-shot。
 
-**省下**：约 220 行语法文档 + 30 行算子白名单一致性测试。
+但那次唯一失败暴露了一个具体缺口：
 
-写代码所需的上下文由现成的 429 个 zoo 因子提供——它们就是最好的 few-shot 示例。
+```
+industry_neutral_mom → AlphaMeta validation failed:
+  unknown panel column: sector
+```
 
-## 5. `factor-mining`（唯一要建的 skill）
+`sector` 要用 `requires_sector: True` 声明，不能放进 `columns_required`。
+这类**显式契约 few-shot 学不到**——只有少数因子需要 sector，示例里覆盖太少，
+而"我用了它所以声明它"的直觉又很强。
+
+所以建的是**校验规则的清单**，不是语法教学：
+
+| | `factor-dsl`（原计划） | `factor-authoring`（已建） |
+|---|---|---|
+| 内容 | 语法 EBNF + 算子语义 + 示例集 | 11 个 meta 字段表 + 导入白名单 + 检查清单 |
+| 行数 | ~220 | **152** |
+| 定位 | 教一门新语言 | 列出校验真正会拒绝的错误 |
+| 依据 | 推测（DSL 难写） | **实测（10 个假设里的那 1 个失败）** |
+
+实现：`agent/src/skills/factor-authoring/SKILL.md`（category `research`，已可被 `load_skill` 加载）。
+
+省下的：约 70 行语法文档 + 30 行算子白名单一致性测试——因为不再有"两套算子定义"
+需要同步，`factor-authoring` 里的算子列表只是 `base.py` 的快照，不参与校验。
+
+## 5. `factor-mining`（方法论 skill）
 
 **定位**：一轮循环里"想什么"的方法论。LLM 在 `propose` 步骤加载。
 
@@ -184,19 +210,19 @@ LLM 不需要读它们的实现，只需要在写错时被拒绝、拿到错误�
   └─ 每轮 propose
        └─ alpha-zoo（查重，可选）          ← 若需要看现有因子
 
-每轮 generate → 不加载 skill，靠现成的 429 个 zoo 因子做 few-shot
+每轮 generate → 已在上下文（factor-authoring 首轮加载过）
 每轮 repair   → 不加载 skill，错误信息直接回灌
 每轮 select   → 不加载，代码按 StrictThresholds 判定
 ```
 
 **注意**：`load_skill` 是工具调用，会占 turn。所以循环实现里应该：
 
-- `factor-mining` 在**第一轮之前**加载一次，之后靠对话历史保留
-- **不要每轮都调** —— 那会让 5 轮循环多出 5 次工具调用
-- 写代码不需要 skill：`src/factors/zoo/` 里的 429 个文件就是最好的模板示例
+- `factor-mining` + `factor-authoring` 在**第一轮之前**各加载一次，之后靠对话历史保留
+- **不要每轮都调** —— 5 轮循环会多出 10 次工具调用
+- `factor-authoring` 只在首轮加载即可，它是静态契约，不会随轮次变化
 
-> 原设计里还有一步 `每轮 specify → factor-dsl`。DSL 取消后这一步消失，
-> 写代码所需的上下文由 few-shot 示例提供（P0b 实测证明了这样够用）。
+> 两个 skill 都常驻之后，每轮的 LLM 调用只剩 `propose` 一次。这也是 P0b 的隐含结论：
+> **写代码不再需要每轮现学**——一次讲清契约，后续靠示例与错误反馈。
 
 ## 8. 与现有 system prompt 机制的关系
 
@@ -204,34 +230,40 @@ LLM 不需要读它们的实现，只需要在写错时被拒绝、拿到错误�
 
 | 层 | 内容 |
 |---|---|
-| system prompt 的 `## Skills` 段 | 只多一行摘要（约 60 字节） |
+| system prompt 的 `## Skills` 段 | 多两行摘要（约 130 字节） |
 | `load_skill` 按需读 | 全文 |
 
 摘要建议：
 
 ```
+  - factor-authoring: 因子模块的编写契约：11 个 meta 字段、导入白名单、校验会拒绝的错误
   - factor-mining: 假设驱动的因子挖掘方法论：如何提假设、避免同质化、晋级标准
 ```
 
-> 原设计是两行（多一行 `factor-dsl`）。DSL 取消后只剩一行——这也是省下的成本之一。
+> 原设计也是两行，但第二行是 `factor-dsl`（教 DSL 语法）。改成 `factor-authoring` 后
+> 字节数几乎不变——从"一门语言的语法"变成"一份契约的清单"，摘要还能写得更具体。
 
 **摘要要包含"什么时候用"**，因为 LLM 只看得到这一行来判断要不要加载。
 
 ## 9. 实现清单
 
-| 文件 | 内容 | 行数 |
-|---|---|---|
-| `src/skills/factor-mining/SKILL.md` | 方法论 + 反模式 + 晋级 | ~150 |
-| `frontmatter` | `name` / `category` / `description` | — |
+| 文件 | 内容 | 行数 | 状态 |
+|---|---|---|---|
+| `src/skills/factor-authoring/SKILL.md` | meta 契约 + 导入白名单 + 检查清单 | **152** | ✅ 已建 |
+| `src/skills/factor-mining/SKILL.md` | 方法论 + 反模式 + 晋级 | ~150 | 待建 |
+| `frontmatter` | `name` / `category` / `description` / `description_zh` | — | — |
 
-**约 150 行，全部是文档，无逻辑代码。**
+**约 300 行，全部是文档，无逻辑代码。**
 
-原来还计划了 `factor-dsl`（~220 行语法教学）+ 一条算子白名单一致性测试（~30 行），
-两者随 DSL 一起取消。省下的主要是"教模型怎么写"的成本——P0b 说明它不需要被教。
+原计划的 `factor-dsl` 是 ~220 行语法教学 + 一条算子白名单一致性测试（~30 行）。
+现在 `factor-authoring` 152 行，且**不需要一致性测试**——它列的是 `base.py` 的快照，
+不参与校验，所以不存在"两套算子定义漂移"的问题。
 
 ## 10. 语言：正文英文
 
-`factor-mining` 的正文用**英文**，与现有 85 个 skill 保持一致
+两个 skill 的正文都用**英文**，与现有多数 skill 保持一致
 （`factor-research`、`strategy-generate`、`backtest-diagnose` 的正文都是英文）。
+`factor-authoring` 已按此写完。
 
-`description` 可以中英混排——它只进 system prompt 的一行摘要，读者是 LLM 与中文用户。
+`description` 进 system prompt（给 LLM 读，保持英文）；`description_zh` 只给前端能力面板用。
+两者各服务一方，不要合并——理由见 `agent/src/agent/skills.py` 的 `get_descriptions` docstring。

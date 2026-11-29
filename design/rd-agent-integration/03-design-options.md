@@ -313,7 +313,9 @@ industry_neutral_mom → AlphaMeta validation failed:
 用错误信息回灌一次即可修复，成本远低于 800 行编译器。
 
 **所以 P1（补 8 个算子）保留**——它是 `.py` 路径也需要的能力；
-**P2a/P2b 取消**，改为"把 `requires_sector` 这类契约细节写进 prompt"。
+**P2a/P2b 取消**，改为"把 `requires_sector` 这类契约细节写成一份清单"——
+已实现为 `factor-authoring` skill（152 行，见 `05 §4`）。放 skill 而非 prompt，
+因为它只在挖矿时才需要，进 system prompt 会给所有请求增加 token。
 
 **局限（诚实标注）**：
 
