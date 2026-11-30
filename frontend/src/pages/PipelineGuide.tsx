@@ -66,12 +66,19 @@ function anchors(from: FlowNode, to: FlowNode) {
 
 function edgePath(from: FlowNode, to: FlowNode, edge: FlowEdge) {
   const a = anchors(from, to);
+  const sameColumn = Math.abs(from.x - to.x) < 4;
   if (edge.type === "feedback") {
-    // Loop back around rather than through, so a return edge does not read as
-    // the forward path. The bulge is proportional to the gap it spans.
-    const bulge = Math.max(28, Math.min(80, Math.abs(a.x2 - a.x1) * 0.28));
-    const cx = (a.x1 + a.x2) / 2 + (a.horizontal ? 0 : a.rightward ? bulge : -bulge);
-    const cy = (a.y1 + a.y2) / 2 + (a.horizontal ? bulge : 0);
+    // Return edges must not overlap the forward path, which in a column layout
+    // means they cannot run straight up through the nodes between them. Bulge
+    // sideways past the column when the two ends share an x.
+    if (sameColumn) {
+      const outward = from.x < CANVAS.width / 2 ? -1 : 1;
+      const cx = a.x1 + outward * 46;
+      return `M ${a.x1} ${a.y1} Q ${cx} ${(a.y1 + a.y2) / 2} ${a.x2} ${a.y2}`;
+    }
+    const bulge = Math.max(26, Math.min(70, Math.abs(a.x2 - a.x1) * 0.3));
+    const cx = (a.x1 + a.x2) / 2;
+    const cy = (a.y1 + a.y2) / 2 + bulge;
     return `M ${a.x1} ${a.y1} Q ${cx} ${cy} ${a.x2} ${a.y2}`;
   }
   if (a.horizontal) {
@@ -82,12 +89,17 @@ function edgePath(from: FlowNode, to: FlowNode, edge: FlowEdge) {
   return `M ${a.x1} ${a.y1} C ${a.x1} ${my}, ${a.x2} ${my}, ${a.x2} ${a.y2}`;
 }
 
+/**
+ * Label placement. Vertical edges get theirs to the right of the midpoint so it
+ * sits clear of the line; horizontal edges get theirs just above it.
+ */
 function labelPoint(from: FlowNode, to: FlowNode) {
   const a = anchors(from, to);
-  return {
-    x: (a.x1 + a.x2) / 2,
-    y: (a.y1 + a.y2) / 2 + (a.horizontal ? -8 : 0),
-  };
+  const sameColumn = Math.abs(from.x - to.x) < 4;
+  if (sameColumn) {
+    return { x: a.x1 + 6, y: (a.y1 + a.y2) / 2 + 3, anchor: "start" as const };
+  }
+  return { x: (a.x1 + a.x2) / 2, y: (a.y1 + a.y2) / 2 - 5, anchor: "middle" as const };
 }
 
 export function PipelineGuide() {
@@ -120,7 +132,10 @@ export function PipelineGuide() {
         </div>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* The diagram takes the full width and the detail sits beneath it. A side
+          column competed with the map for horizontal room and pushed the fifth
+          group off-screen on a 900px window. */}
+      <div className="space-y-4">
         <div className="overflow-x-auto rounded-lg border bg-card p-3">
           <div className="relative" style={{ width: CANVAS.width, height: CANVAS.height }}>
             <svg
@@ -181,7 +196,7 @@ export function PipelineGuide() {
                       <text
                         x={lp.x}
                         y={lp.y}
-                        textAnchor="middle"
+                        textAnchor={lp.anchor}
                         className={cn("text-[9px]", active ? "fill-primary" : "fill-muted-foreground")}
                       >
                         {e.label}
@@ -228,7 +243,7 @@ export function PipelineGuide() {
           </div>
         </div>
 
-        <aside className="space-y-3">
+        <div className="grid gap-4 md:grid-cols-2">
           {edge ? (
             <EdgeDetail edge={edge} onClose={() => setActiveEdge(null)} />
           ) : node && stage ? (
@@ -240,7 +255,7 @@ export function PipelineGuide() {
               点击阶段查看详情，或点击连线查看两个阶段之间的多种去向。
             </p>
           )}
-        </aside>
+        </div>
       </div>
     </div>
   );
