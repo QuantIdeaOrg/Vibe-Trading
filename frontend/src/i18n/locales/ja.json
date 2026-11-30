@@ -521,7 +521,11 @@
       "night1": "まだ考え中ですか？",
       "night2": "一緒に整理しましょう。",
       "night3": "締めくくる前に、もう一つ試しますか？"
-    }
+    },
+    "mapHeading": "Learn the system",
+    "mapTitle": "From idea to live trading",
+    "mapDesc": "Twelve stages, and which of them this system already covers",
+    "aboutLink": "About this system"
   },
   "settings": {
     "title": "設定",

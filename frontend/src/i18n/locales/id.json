@@ -527,7 +527,11 @@
       "night1": "Masih berpikir?",
       "night2": "Mari kita bahas bersama.",
       "night3": "Satu ide lagi sebelum selesai?"
-    }
+    },
+    "mapHeading": "Learn the system",
+    "mapTitle": "From idea to live trading",
+    "mapDesc": "Twelve stages, and which of them this system already covers",
+    "aboutLink": "About this system"
   },
   "settings": {
     "title": "Pengaturan",

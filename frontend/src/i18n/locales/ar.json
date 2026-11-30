@@ -521,7 +521,11 @@
       "night1": "ما زلت تفكر؟",
       "night2": "لنرتب الأفكار معًا.",
       "night3": "فكرة أخيرة قبل أن تختم يومك؟"
-    }
+    },
+    "mapHeading": "Learn the system",
+    "mapTitle": "From idea to live trading",
+    "mapDesc": "Twelve stages, and which of them this system already covers",
+    "aboutLink": "About this system"
   },
   "settings": {
     "title": "الإعدادات",

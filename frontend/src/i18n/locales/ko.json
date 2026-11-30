@@ -521,7 +521,11 @@
       "night1": "아직 고민 중인가요?",
       "night2": "함께 정리해 봅시다.",
       "night3": "마무리 전에 아이디어 하나 더?"
-    }
+    },
+    "mapHeading": "Learn the system",
+    "mapTitle": "From idea to live trading",
+    "mapDesc": "Twelve stages, and which of them this system already covers",
+    "aboutLink": "About this system"
   },
   "settings": {
     "title": "설정",

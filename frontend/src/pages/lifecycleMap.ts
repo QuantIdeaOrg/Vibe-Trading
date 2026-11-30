@@ -5,19 +5,22 @@
  * stage *is*, this one says where it sits and what it connects to. Merging them
  * would mean every copy edit to a stage description also risks moving a box.
  *
- * Layout is five columns, each stacking its stages vertically. A first attempt
- * arranged the groups in two rows of three, which left a large hole under the
- * first two groups and pushed the third one off the right edge of any window
- * narrower than 900px. Columns keep every edge either vertical or a short
- * horizontal hop between neighbours.
+ * Layout is five full-width rows, one per group, with stages laid out left to
+ * right inside each row. Flow runs downward, which is how a reader expects to
+ * scan a sequence of phases, and cross-group edges become short vertical drops
+ * instead of long horizontal spans.
  *
- * Coordinates are hand-written. The diagram has a dozen fixed nodes that never
- * move, so a layout engine would be solving a problem this page does not have -
- * and an automatic one would rearrange the whole map when a single note changed
- * length.
+ * Two earlier arrangements did not survive contact with a browser. Five columns
+ * pushed the last group off-screen once the detail panel took its width; five
+ * rows with the panel underneath meant scrolling past a tall diagram to read
+ * the node you had just clicked.
  *
- * Editor note: y grows downward, nodes are 96x68, group headers occupy the top
- * 34px of their container.
+ * Coordinates are hand-written. The set of nodes is fixed, so a layout engine
+ * would be solving a problem this page does not have - and an automatic one
+ * would rearrange everything whenever a note changed length.
+ *
+ * Editor note: y grows downward, nodes are 96x68, each group reserves 34px at
+ * the top for its header.
  */
 
 import type { Support } from "./pipelineStages";
@@ -30,7 +33,7 @@ export interface GroupBox {
   /** Displayed as "01 · Research". */
   ordinal: string;
   title: string;
-  /** One line under the title, explaining why the stages belong together. */
+  /** One line after the title, explaining why the stages belong together. */
   note: string;
   x: number;
   y: number;
@@ -60,12 +63,20 @@ export interface FlowNode {
 
 export type EdgeType = "normal" | "branch" | "merge" | "feedback";
 
+/**
+ * How a return edge reaches its target without crossing the nodes in between.
+ * Forward edges ignore this and go direct.
+ */
+export type Route = "via-bottom" | "via-left";
+
 export interface FlowEdge {
   id: string;
   source: string;
   target: string;
   type: EdgeType;
   label?: string;
+  /** Path shape for `feedback` edges. */
+  route?: Route;
   /**
    * What a reader learns by clicking the edge: one connection, several
    * outcomes. This is the layer a bare arrow cannot carry.
@@ -76,10 +87,30 @@ export interface FlowEdge {
 export const NODE_WIDTH = 96;
 export const NODE_HEIGHT = 68;
 
-/** Horizontal pitch between group columns. */
-const COL = 196;
-/** Left edge of the first group. */
-const LEFT = 16;
+const LEFT = 20;
+const ROW_PITCH = 162;
+const ROW_TOP = 16;
+/** Node baseline inside a row, below the 34px header. */
+const IN_ROW = 46;
+/** Horizontal pitch between nodes in the same row. */
+const COL_PITCH = 148;
+/**
+ * Group height. Fits the header (34), the node (68) and a lower margin wide
+ * enough that the support bar does not sit on the border - the first version
+ * used 124 and left the bars 10px from the bottom edge, which read as clipped.
+ */
+const ROW_HEIGHT = 140;
+/** Breathing room on the right of the widest node. */
+const ROW_PAD = 34;
+
+/**
+ * A group is exactly as wide as the stages inside it.
+ *
+ * A single shared width was tidier in the source and wrong on screen: three of
+ * the five rows hold two or three nodes and would have carried a quarter-screen
+ * of empty border to the right of them.
+ */
+const rowWidth = (columns: number) => 40 + COL_PITCH * (columns - 1) + NODE_WIDTH + ROW_PAD;
 
 export const GROUPS: readonly GroupBox[] = [
   {
@@ -88,73 +119,68 @@ export const GROUPS: readonly GroupBox[] = [
     title: "Research",
     note: "问题与材料",
     x: LEFT,
-    y: 16,
-    width: 180,
-    height: 178,
+    y: ROW_TOP,
+    width: rowWidth(2),
+    height: ROW_HEIGHT,
   },
   {
     id: "discovery",
     ordinal: "02",
     title: "Discovery",
     note: "两条并列路径",
-    x: LEFT + COL,
-    y: 16,
-    width: 180,
-    height: 178,
+    x: LEFT,
+    y: ROW_TOP + ROW_PITCH,
+    width: rowWidth(2),
+    height: ROW_HEIGHT,
   },
   {
     id: "strategy",
     ordinal: "03",
     title: "Strategy Research",
     note: "构建 → 回测 → 验证 → 优化",
-    x: LEFT + COL * 2,
-    y: 16,
-    width: 180,
-    height: 310,
+    x: LEFT,
+    y: ROW_TOP + ROW_PITCH * 2,
+    width: rowWidth(4),
+    height: ROW_HEIGHT,
   },
   {
     id: "promotion",
     ordinal: "04",
     title: "Promotion",
     note: "逐级放行",
-    x: LEFT + COL * 3,
-    y: 16,
-    width: 180,
-    height: 244,
+    x: LEFT,
+    y: ROW_TOP + ROW_PITCH * 3,
+    width: rowWidth(3),
+    height: ROW_HEIGHT,
   },
   {
     id: "operations",
     ordinal: "05",
     title: "Operations",
     note: "运行与反馈",
-    x: LEFT + COL * 4,
-    y: 16,
-    width: 180,
-    height: 178,
+    x: LEFT,
+    y: ROW_TOP + ROW_PITCH * 4,
+    width: rowWidth(2),
+    height: ROW_HEIGHT,
   },
 ];
 
-/** Centre a node inside its column. */
-const at = (column: number, y: number) => ({
-  x: LEFT + COL * column + (180 - NODE_WIDTH) / 2,
-  y,
+/** Place a node at a column position within a group row. */
+const at = (row: number, column: number) => ({
+  x: LEFT + 40 + COL_PITCH * column,
+  y: ROW_TOP + ROW_PITCH * row + IN_ROW,
 });
 
-const ROW_1 = 58;
-const ROW_2 = 122;
-const ROW_3 = 186;
-const ROW_4 = 250;
-
 export const NODES: readonly FlowNode[] = [
-  { id: "n1", stageId: 1, group: "research", label: "研究假设", ...at(0, ROW_1) },
-  { id: "n2", stageId: 2, group: "research", label: "数据准备", ...at(0, ROW_2) },
+  { id: "n1", stageId: 1, group: "research", label: "研究假设", ...at(0, 0) },
+  { id: "n2", stageId: 2, group: "research", label: "数据准备", ...at(0, 1) },
 
-  { id: "n3", stageId: 3, group: "discovery", label: "因子挖掘", ...at(1, ROW_1) },
+  { id: "n3", stageId: 3, group: "discovery", label: "因子挖掘", ...at(1, 0) },
   {
     id: "n3b",
     group: "discovery",
     label: "已有因子",
-    ...at(1, ROW_2),
+    ...at(1, 1),
     standalone: {
       summary: "跳过挖掘，直接使用因子库或外部研究中的现成因子。",
       tasks: ["从 Factor Zoo 选因子", "引入 Alpha158 / GTJA 等成熟因子集", "导入外部研究成果"],
@@ -162,17 +188,17 @@ export const NODES: readonly FlowNode[] = [
     },
   },
 
-  { id: "n4", stageId: 4, group: "strategy", label: "策略构建", ...at(2, ROW_1) },
-  { id: "n5", stageId: 5, group: "strategy", label: "回测", ...at(2, ROW_2) },
-  { id: "n6", stageId: 6, group: "strategy", label: "验证", ...at(2, ROW_3) },
-  { id: "n7", stageId: 7, group: "strategy", label: "策略优化", ...at(2, ROW_4) },
+  { id: "n4", stageId: 4, group: "strategy", label: "策略构建", ...at(2, 0) },
+  { id: "n5", stageId: 5, group: "strategy", label: "回测", ...at(2, 1) },
+  { id: "n6", stageId: 6, group: "strategy", label: "验证", ...at(2, 2) },
+  { id: "n7", stageId: 7, group: "strategy", label: "策略优化", ...at(2, 3) },
 
-  { id: "n8", stageId: 8, group: "promotion", label: "策略评审", ...at(3, ROW_1) },
-  { id: "n9", stageId: 9, group: "promotion", label: "模拟盘", ...at(3, ROW_2) },
-  { id: "n10", stageId: 10, group: "promotion", label: "实盘部署", ...at(3, ROW_3) },
+  { id: "n8", stageId: 8, group: "promotion", label: "策略评审", ...at(3, 0) },
+  { id: "n9", stageId: 9, group: "promotion", label: "模拟盘", ...at(3, 1) },
+  { id: "n10", stageId: 10, group: "promotion", label: "实盘部署", ...at(3, 2) },
 
-  { id: "n11", stageId: 11, group: "operations", label: "实盘监控", ...at(4, ROW_1) },
-  { id: "n12", stageId: 12, group: "operations", label: "迭代管理", ...at(4, ROW_2) },
+  { id: "n11", stageId: 11, group: "operations", label: "实盘监控", ...at(4, 0) },
+  { id: "n12", stageId: 12, group: "operations", label: "迭代管理", ...at(4, 1) },
 ];
 
 export const EDGES: readonly FlowEdge[] = [
@@ -216,13 +242,7 @@ export const EDGES: readonly FlowEdge[] = [
     target: "n4",
     type: "feedback",
     label: "重新构建",
-  },
-  {
-    id: "e7-6",
-    source: "n7",
-    target: "n6",
-    type: "feedback",
-    label: "重新验证",
+    route: "via-bottom",
   },
 
   {
@@ -249,6 +269,7 @@ export const EDGES: readonly FlowEdge[] = [
     target: "n1",
     type: "feedback",
     label: "重新研究",
+    route: "via-left",
     conditions: [
       { when: "CONTINUE", then: "继续运行，不回到研究" },
       { when: "OPTIMIZE", then: "进入阶段 7 优化" },

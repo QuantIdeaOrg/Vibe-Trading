@@ -483,7 +483,11 @@
       "researchPrompt": "AAPL’ı araştır: Güncel verilerle işini, son finansal performansını ve temel risklerini özetle. Kaynakları ve tarihleri belirt; eksik bilgileri işaretle.",
       "backtestPrompt": "AAPL üzerinde son bir yıl için 20/60 günlük hareketli ortalama stratejisini geriye dönük test et. Getiri ve düşüşleri al-tut ile karşılaştır, işlem maliyetlerini dahil et. Yalnızca araştırma yap.",
       "portfolioPrompt": "Bağlı hesaplarımı ve varlıklarımı, yoğunlaşma ve portföy riskleriyle birlikte özetle. Bağlı hesap yoksa önce kurulumunu açıkla. Emir verme veya değiştirme."
-    }
+    },
+    "mapHeading": "Learn the system",
+    "mapTitle": "From idea to live trading",
+    "mapDesc": "Twelve stages, and which of them this system already covers",
+    "aboutLink": "About this system"
   },
   "settings": {
     "title": "Ayarlar",

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, ChevronDown, TrendingUp, Globe, Sparkles, Users, UserCircle2, NotebookPen, Landmark, Gem, Search, WalletCards } from "lucide-react";
+import { Link } from "react-router";
+import { ArrowRight, ArrowUpRight, ChevronDown, Route, TrendingUp, Globe, Sparkles, Users, UserCircle2, NotebookPen, Landmark, Gem, Search, WalletCards } from "lucide-react";
 import { BrandMark } from "@/components/common/BrandMark";
 import { SkillCatalog } from "@/components/chat/SkillCatalog";
 
@@ -272,6 +273,46 @@ export function WelcomeScreen({ onExample }: Props) {
         {t("welcome.taskSubtitle" as any)}
       </p>
 
+      {/* Above the task cards on purpose. They answer "what do I want to do",
+          which only means something once a reader knows what the system spans -
+          and the map is the one thing here that says so in a single screen.
+          Two pages were reachable only by URL before this: the map and /about. */}
+      <section aria-labelledby="welcome-map-heading" className="mt-8">
+        <h2
+          id="welcome-map-heading"
+          className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground"
+        >
+          {t("welcome.mapHeading" as any)}
+        </h2>
+        <Link
+          to="/pipeline"
+          className="group flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/[0.05] px-4 py-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/45 hover:bg-primary/[0.08] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Route className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium leading-5 text-foreground transition-colors group-hover:text-primary">
+                {t("welcome.mapTitle" as any)}
+              </span>
+              <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                {t("welcome.mapDesc" as any)}
+              </span>
+            </span>
+          </span>
+          <ArrowRight
+            className="h-4 w-4 shrink-0 text-primary/60 transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
+            aria-hidden="true"
+          />
+        </Link>
+        <p className="mt-2 text-xs text-muted-foreground">
+          <Link to="/about" className="underline underline-offset-2 hover:text-foreground">
+            {t("welcome.aboutLink" as any)}
+          </Link>
+        </p>
+      </section>
+
       <div className="mt-10 border-y border-border/70 py-5">
         <span className="mb-3 block text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           {t("welcome.quickActions" as any)}
@@ -342,6 +383,7 @@ export function WelcomeScreen({ onExample }: Props) {
           tasks answer "what do I want", examples answer "how do I ask", and
           this answers "what can the system actually do". */}
       <SkillCatalog onPick={onExample} />
+
 
       <div className="mt-8">
         <button

@@ -65,22 +65,23 @@ function anchors(from: FlowNode, to: FlowNode) {
 }
 
 function edgePath(from: FlowNode, to: FlowNode, edge: FlowEdge) {
-  const a = anchors(from, to);
-  const sameColumn = Math.abs(from.x - to.x) < 4;
-  if (edge.type === "feedback") {
-    // Return edges must not overlap the forward path, which in a column layout
-    // means they cannot run straight up through the nodes between them. Bulge
-    // sideways past the column when the two ends share an x.
-    if (sameColumn) {
-      const outward = from.x < CANVAS.width / 2 ? -1 : 1;
-      const cx = a.x1 + outward * 46;
-      return `M ${a.x1} ${a.y1} Q ${cx} ${(a.y1 + a.y2) / 2} ${a.x2} ${a.y2}`;
-    }
-    const bulge = Math.max(26, Math.min(70, Math.abs(a.x2 - a.x1) * 0.3));
-    const cx = (a.x1 + a.x2) / 2;
-    const cy = (a.y1 + a.y2) / 2 + bulge;
-    return `M ${a.x1} ${a.y1} Q ${cx} ${cy} ${a.x2} ${a.y2}`;
+  // Return edges take a detour: straight lines would cut through whichever
+  // stages sit between the two ends, and a line through three boxes reads as a
+  // chain rather than a loop.
+  if (edge.type === "feedback" && edge.route === "via-bottom") {
+    const y = Math.max(from.y, to.y) + NODE_HEIGHT + 20;
+    const xs = from.x + NODE_WIDTH / 2;
+    const xt = to.x + NODE_WIDTH / 2;
+    return `M ${xs} ${from.y + NODE_HEIGHT} L ${xs} ${y} L ${xt} ${y} L ${xt} ${to.y + NODE_HEIGHT}`;
   }
+  if (edge.type === "feedback" && edge.route === "via-left") {
+    const x = 6;
+    const ys = from.y + NODE_HEIGHT / 2;
+    const yt = to.y + NODE_HEIGHT / 2;
+    return `M ${from.x} ${ys} L ${x} ${ys} L ${x} ${yt} L ${to.x} ${yt}`;
+  }
+
+  const a = anchors(from, to);
   if (a.horizontal) {
     const mx = (a.x1 + a.x2) / 2;
     return `M ${a.x1} ${a.y1} C ${mx} ${a.y1}, ${mx} ${a.y2}, ${a.x2} ${a.y2}`;
@@ -90,16 +91,23 @@ function edgePath(from: FlowNode, to: FlowNode, edge: FlowEdge) {
 }
 
 /**
- * Label placement. Vertical edges get theirs to the right of the midpoint so it
- * sits clear of the line; horizontal edges get theirs just above it.
+ * Label placement, chosen so the text never sits on top of its own line:
+ * horizontal edges label above the midpoint, vertical edges label to the right,
+ * routed edges label at the midpoint of the segment they leave from.
  */
-function labelPoint(from: FlowNode, to: FlowNode) {
-  const a = anchors(from, to);
-  const sameColumn = Math.abs(from.x - to.x) < 4;
-  if (sameColumn) {
-    return { x: a.x1 + 6, y: (a.y1 + a.y2) / 2 + 3, anchor: "start" as const };
+function labelPoint(from: FlowNode, to: FlowNode, edge: FlowEdge) {
+  if (edge.type === "feedback" && edge.route === "via-bottom") {
+    const y = Math.max(from.y, to.y) + NODE_HEIGHT + 20;
+    return { x: (from.x + to.x) / 2 + NODE_WIDTH / 2, y: y - 5, anchor: "middle" as const };
   }
-  return { x: (a.x1 + a.x2) / 2, y: (a.y1 + a.y2) / 2 - 5, anchor: "middle" as const };
+  if (edge.type === "feedback" && edge.route === "via-left") {
+    return { x: 10, y: (from.y + to.y) / 2, anchor: "start" as const };
+  }
+  const a = anchors(from, to);
+  if (a.horizontal) {
+    return { x: (a.x1 + a.x2) / 2, y: (a.y1 + a.y2) / 2 - 5, anchor: "middle" as const };
+  }
+  return { x: a.x1 + 6, y: (a.y1 + a.y2) / 2 + 3, anchor: "start" as const };
 }
 
 export function PipelineGuide() {
@@ -132,10 +140,10 @@ export function PipelineGuide() {
         </div>
       </header>
 
-      {/* The diagram takes the full width and the detail sits beneath it. A side
-          column competed with the map for horizontal room and pushed the fifth
-          group off-screen on a 900px window. */}
-      <div className="space-y-4">
+      {/* Flow runs downward, so the diagram is taller than it is wide and the
+          detail fits beside it without squeezing anything. Below `lg` the panel
+          drops underneath, where the map keeps its own width. */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="overflow-x-auto rounded-lg border bg-card p-3">
           <div className="relative" style={{ width: CANVAS.width, height: CANVAS.height }}>
             <svg
@@ -180,7 +188,7 @@ export function PipelineGuide() {
                 const style = EDGE_STYLE[e.type];
                 const active = activeEdge === e.id;
                 const d = edgePath(from, to, e);
-                const lp = e.label ? labelPoint(from, to) : null;
+                const lp = e.label ? labelPoint(from, to, e) : null;
                 return (
                   <g key={e.id} className="cursor-pointer" onClick={() => setActiveEdge(e.id)}>
                     <path d={d} fill="none" stroke="transparent" strokeWidth={12} />
@@ -243,7 +251,7 @@ export function PipelineGuide() {
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <aside className="space-y-3">
           {edge ? (
             <EdgeDetail edge={edge} onClose={() => setActiveEdge(null)} />
           ) : node && stage ? (
@@ -255,7 +263,7 @@ export function PipelineGuide() {
               点击阶段查看详情，或点击连线查看两个阶段之间的多种去向。
             </p>
           )}
-        </div>
+        </aside>
       </div>
     </div>
   );

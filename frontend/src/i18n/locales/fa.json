@@ -527,7 +527,11 @@
       "night1": "هنوز در حال فکر کردن؟",
       "night2": "با هم حلش کنیم.",
       "night3": "پیش از خواب یک ایده دیگر؟"
-    }
+    },
+    "mapHeading": "Learn the system",
+    "mapTitle": "From idea to live trading",
+    "mapDesc": "Twelve stages, and which of them this system already covers",
+    "aboutLink": "About this system"
   },
   "settings": {
     "title": "تنظیمات",
