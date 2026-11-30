@@ -195,3 +195,8 @@ agent/tests/artifacts/
 # Prerendered docs pages (written by wiki/scripts/prerender_docs.mjs at deploy time)
 wiki/docs/latest/
 wiki/docs/zh/
+
+# Third-party model replies kept for local reference while designing.
+# Their conclusions are recorded in design/ as decisions; the transcripts
+# themselves are working material, not project documentation.
+/gpt/
