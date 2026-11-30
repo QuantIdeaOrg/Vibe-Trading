@@ -55,7 +55,8 @@
     "paperTrading": "Sanal işlem",
     "researchArtifacts": "Araştırma çıktıları",
     "researchLab": "Araştırma laboratuvarı",
-    "dataCatalog": "Data Catalog"
+    "dataCatalog": "Data Catalog",
+    "pipelineGuide": "Strategy lifecycle"
   },
   "researchArtifacts": {
     "compareTitle": "Revizyon karşılaştırması",
@@ -434,8 +435,12 @@
     "quickActions": "Hızlı işlemler",
     "browseAllExamples": "Tüm örnekleri görüntüle",
     "featured": "Öne çıkan örnekler",
-    "actions": { "title": "Actions" },
-    "knowledge": { "title": "Knowledge" },
+    "actions": {
+      "title": "Actions"
+    },
+    "knowledge": {
+      "title": "Knowledge"
+    },
     "skills": {
       "title": "What this system can do",
       "searchPlaceholder": "Search capabilities…",
@@ -2654,7 +2659,8 @@
       "paperTrading": "Günlük işlemleri sanal fonlarla deneyin. Aracı kuruma emir gönderilmez. Sonuçlar nakit temettüleri içermez ve toplam getiriyi göstermez.",
       "researchArtifacts": "Kanıta dayalı analizleri oturumlar arasında kaydedin ve yeniden kullanın.",
       "researchLab": "Maliyetleri, sabitlenmiş örneklem dışı parametreleri, faktör tanımlarını ve kaydedilmiş kanıtları sınayın.",
-      "dataCatalog": "See which data sources are available and what markets and intervals each covers."
+      "dataCatalog": "See which data sources are available and what markets and intervals each covers.",
+      "pipelineGuide": "The twelve stages from research hypothesis to live trading, and what this system covers."
     },
     "instructions": {
       "reports": "Önce araştırma asistanından bir stratejiyi geriye dönük test etmesini isteyin, ardından sonuçları burada açın. PDF ve diğer sohbet belgelerini özgün konuşmadan indirin.",
@@ -2669,7 +2675,8 @@
       "paperTrading": "Yalnızca tamamlanmış günlük mumlar işlenir. Stratejiler önceki günleri okur ve işlem gününün kapanışında gerçekleşir. Normal kapanıştan 30 dakika sonrasını bekleyin; otomatik çalıştırma planlanmaz.",
       "researchArtifacts": "Önceki analizleri arayın, herhangi bir revizyonu açın veya yeni kanıtla bağlantılı revizyon oluşturun. Eski sonuçlar değişmez.",
       "researchLab": "Maliyetleri, sabitlenmiş örneklem dışı parametreleri, faktör tanımlarını ve kaydedilmiş kanıtları sınayın.",
-      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview.",
+      "pipelineGuide": "Read the twelve stages first, then open one to see what it involves and how much of it this system covers. Arrows show logical dependency, not automatic execution."
     }
   },
   "analysis": {
@@ -2918,26 +2925,18 @@
   },
   "researchLab": {
     "miningNoHypothesis": "Stopped before proposing anything; no hypothesis was recorded",
-
     "conditions": "Conditions",
-
     "rerun": "Rerun",
-
     "jobId": "Job",
     "createdAt": "Created",
-
     "miningJobs": "Mining history",
     "miningJobsHint": "Start one by asking in the conversation; progress appears here",
     "miningEmpty": "No mining jobs yet.",
     "rounds": "Rounds",
-
     "recentJobs": "Recent jobs",
-
     "streamLost": "Lost the live connection to the job. Refresh to see the result.",
-
     "miningObjective": "Additional instruction (optional)",
     "miningObjectivePlaceholder": "e.g. avoid momentum variants that only change the window; prefer accounting-quality logic",
-
     "factor_mining": "Factor mining",
     "miningUniverse": "Universe",
     "miningRounds": "Rounds",
@@ -2956,7 +2955,6 @@
     "theme": "Theme",
     "icMean": "IC mean",
     "icPositive": "IC positive ratio",
-
     "title": "Araştırma laboratuvarı",
     "cost_sensitivity": "İşlem maliyetleri",
     "walk_forward": "Örneklem dışı doğrulama",

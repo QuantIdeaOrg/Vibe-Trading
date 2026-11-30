@@ -47,7 +47,8 @@
       "paperTrading": "Teste operações diárias com recursos fictícios. Nenhuma ordem é enviada à corretora. Os resultados excluem dividendos em dinheiro e não representam retorno total.",
       "researchArtifacts": "Salve e reutilize análises baseadas em evidências entre sessões.",
       "researchLab": "Verifique custos, parâmetros fixados fora da amostra, fórmulas de fatores e evidências salvas.",
-      "dataCatalog": "See which data sources are available and what markets and intervals each covers."
+      "dataCatalog": "See which data sources are available and what markets and intervals each covers.",
+      "pipelineGuide": "The twelve stages from research hypothesis to live trading, and what this system covers."
     },
     "instructions": {
       "reports": "Primeiro peça ao assistente um backtest de uma estratégia e abra os resultados aqui. Baixe PDFs e documentos gerados no chat na conversa original.",
@@ -62,7 +63,8 @@
       "paperTrading": "Somente candles diários completos são liquidados. As estratégias leem dias anteriores e executam no fechamento do dia indicado. Aguarde 30 minutos após o fechamento regular; nenhuma execução automática é agendada.",
       "researchArtifacts": "Pesquise análises anteriores, abra qualquer revisão ou crie uma revisão vinculada com novas evidências. Conclusões antigas permanecem inalteradas.",
       "researchLab": "Verifique custos, parâmetros fixados fora da amostra, fórmulas de fatores e evidências salvas.",
-      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview.",
+      "pipelineGuide": "Read the twelve stages first, then open one to see what it involves and how much of it this system covers. Arrows show logical dependency, not automatic execution."
     }
   },
   "layout": {
@@ -97,7 +99,8 @@
     "paperTrading": "Negociação simulada",
     "researchArtifacts": "Artefatos de pesquisa",
     "researchLab": "Laboratório de pesquisa",
-    "dataCatalog": "Data Catalog"
+    "dataCatalog": "Data Catalog",
+    "pipelineGuide": "Strategy lifecycle"
   },
   "researchArtifacts": {
     "compareTitle": "Comparação de revisões",
@@ -485,8 +488,12 @@
     "quickActions": "Ações rápidas",
     "browseAllExamples": "Navegue por todos os exemplos",
     "featured": "Exemplos em destaque",
-    "actions": { "title": "Actions" },
-    "knowledge": { "title": "Knowledge" },
+    "actions": {
+      "title": "Actions"
+    },
+    "knowledge": {
+      "title": "Knowledge"
+    },
     "skills": {
       "title": "What this system can do",
       "searchPlaceholder": "Search capabilities…",
@@ -2918,26 +2925,18 @@
   },
   "researchLab": {
     "miningNoHypothesis": "Stopped before proposing anything; no hypothesis was recorded",
-
     "conditions": "Conditions",
-
     "rerun": "Rerun",
-
     "jobId": "Job",
     "createdAt": "Created",
-
     "miningJobs": "Mining history",
     "miningJobsHint": "Start one by asking in the conversation; progress appears here",
     "miningEmpty": "No mining jobs yet.",
     "rounds": "Rounds",
-
     "recentJobs": "Recent jobs",
-
     "streamLost": "Lost the live connection to the job. Refresh to see the result.",
-
     "miningObjective": "Additional instruction (optional)",
     "miningObjectivePlaceholder": "e.g. avoid momentum variants that only change the window; prefer accounting-quality logic",
-
     "factor_mining": "Factor mining",
     "miningUniverse": "Universe",
     "miningRounds": "Rounds",
@@ -2956,7 +2955,6 @@
     "theme": "Theme",
     "icMean": "IC mean",
     "icPositive": "IC positive ratio",
-
     "title": "Laboratório de pesquisa",
     "cost_sensitivity": "Custos de execução",
     "walk_forward": "Validação fora da amostra",

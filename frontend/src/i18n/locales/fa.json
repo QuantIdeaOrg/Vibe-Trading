@@ -47,7 +47,8 @@
       "paperTrading": "معاملات روزانه را با سرمایهٔ مجازی آزمایش کنید. سفارشی به کارگزار ارسال نمی‌شود. نتایج شامل سود نقدی نیست و بازده کل را نشان نمی‌دهد.",
       "researchArtifacts": "تحلیل‌های مبتنی بر شواهد را میان نشست‌ها ذخیره و دوباره استفاده کنید.",
       "researchLab": "هزینه‌ها، پارامترهای ثابت خارج از نمونه، تعریف عوامل و شواهد ذخیره‌شده را بررسی کنید.",
-      "dataCatalog": "See which data sources are available and what markets and intervals each covers."
+      "dataCatalog": "See which data sources are available and what markets and intervals each covers.",
+      "pipelineGuide": "The twelve stages from research hypothesis to live trading, and what this system covers."
     },
     "instructions": {
       "reports": "ابتدا از دستیار پژوهش بخواهید راهبردی را پس‌آزمایی کند، سپس نتیجه را اینجا باز کنید. PDFها و سایر اسناد ساخته‌شده در گفتگو را از همان گفتگو دریافت کنید.",
@@ -62,7 +63,8 @@
       "paperTrading": "فقط کندل‌های روزانهٔ تکمیل‌شده تسویه می‌شوند. راهبرد داده‌های روزهای قبل را می‌بیند و با قیمت پایانی روز اجرا معامله می‌کند. تا ۳۰ دقیقه پس از پایان عادی بازار صبر کنید؛ اجرای خودکار زمان‌بندی نمی‌شود.",
       "researchArtifacts": "تحلیل‌های قبلی را جستجو کنید، هر بازبینی را باز کنید یا با شواهد جدید یک بازبینی پیوندی بسازید. نتایج قبلی تغییر نمی‌کند.",
       "researchLab": "هزینه‌ها، پارامترهای ثابت خارج از نمونه، تعریف عوامل و شواهد ذخیره‌شده را بررسی کنید.",
-      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview.",
+      "pipelineGuide": "Read the twelve stages first, then open one to see what it involves and how much of it this system covers. Arrows show logical dependency, not automatic execution."
     }
   },
   "layout": {
@@ -97,7 +99,8 @@
     "paperTrading": "معاملهٔ آزمایشی",
     "researchArtifacts": "خروجی‌های پژوهش",
     "researchLab": "آزمایشگاه پژوهش",
-    "dataCatalog": "Data Catalog"
+    "dataCatalog": "Data Catalog",
+    "pipelineGuide": "Strategy lifecycle"
   },
   "researchArtifacts": {
     "compareTitle": "مقایسه بازبینی‌ها",
@@ -485,8 +488,12 @@
     "quickActions": "اقدامات سریع",
     "browseAllExamples": "مرور همه مثال‌ها",
     "featured": "نمونه‌های منتخب",
-    "actions": { "title": "Actions" },
-    "knowledge": { "title": "Knowledge" },
+    "actions": {
+      "title": "Actions"
+    },
+    "knowledge": {
+      "title": "Knowledge"
+    },
     "skills": {
       "title": "What this system can do",
       "searchPlaceholder": "Search capabilities…",
@@ -2918,26 +2925,18 @@
   },
   "researchLab": {
     "miningNoHypothesis": "Stopped before proposing anything; no hypothesis was recorded",
-
     "conditions": "Conditions",
-
     "rerun": "Rerun",
-
     "jobId": "Job",
     "createdAt": "Created",
-
     "miningJobs": "Mining history",
     "miningJobsHint": "Start one by asking in the conversation; progress appears here",
     "miningEmpty": "No mining jobs yet.",
     "rounds": "Rounds",
-
     "recentJobs": "Recent jobs",
-
     "streamLost": "Lost the live connection to the job. Refresh to see the result.",
-
     "miningObjective": "Additional instruction (optional)",
     "miningObjectivePlaceholder": "e.g. avoid momentum variants that only change the window; prefer accounting-quality logic",
-
     "factor_mining": "Factor mining",
     "miningUniverse": "Universe",
     "miningRounds": "Rounds",
@@ -2956,7 +2955,6 @@
     "theme": "Theme",
     "icMean": "IC mean",
     "icPositive": "IC positive ratio",
-
     "title": "آزمایشگاه پژوهش",
     "cost_sensitivity": "هزینه‌های اجرا",
     "walk_forward": "آزمون خارج از نمونه",

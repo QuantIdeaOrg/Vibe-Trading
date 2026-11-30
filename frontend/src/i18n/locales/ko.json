@@ -41,7 +41,8 @@
       "paperTrading": "가상 자금으로 일별 거래를 테스트합니다. 증권사에 주문을 보내지 않습니다. 현금 배당을 제외하므로 총수익이 아닙니다.",
       "researchArtifacts": "근거 기반 분석을 세션 간에 저장하고 재사용합니다.",
       "researchLab": "거래 비용, 고정 매개변수의 표본 외 성과, 팩터 정의와 저장된 증거를 검증합니다.",
-      "dataCatalog": "See which data sources are available and what markets and intervals each covers."
+      "dataCatalog": "See which data sources are available and what markets and intervals each covers.",
+      "pipelineGuide": "The twelve stages from research hypothesis to live trading, and what this system covers."
     },
     "instructions": {
       "reports": "먼저 도우미에게 전략 백테스트를 요청한 후 여기에서 결과를 엽니다. 대화에서 생성한 PDF 등은 원래 대화에서 다운로드하세요.",
@@ -56,7 +57,8 @@
       "paperTrading": "완료된 일봉만 결산합니다. 전략은 이전 날짜의 데이터만 읽고 실행일 종가로 체결됩니다. 정규장 종료 후 30분을 기다리세요. 자동 실행은 예약되지 않습니다.",
       "researchArtifacts": "이전 분석을 검색하고,원하는 리비전을 열거나, 새 증거로 연결된 리비전을 만드세요. 이전 결론은 변경되지 않습니다.",
       "researchLab": "거래 비용, 고정 매개변수의 표본 외 성과, 팩터 정의와 저장된 증거를 검증합니다.",
-      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview.",
+      "pipelineGuide": "Read the twelve stages first, then open one to see what it involves and how much of it this system covers. Arrows show logical dependency, not automatic execution."
     }
   },
   "layout": {
@@ -91,7 +93,8 @@
     "paperTrading": "모의 거래",
     "researchArtifacts": "연구 산출물",
     "researchLab": "리서치 실험실",
-    "dataCatalog": "Data Catalog"
+    "dataCatalog": "Data Catalog",
+    "pipelineGuide": "Strategy lifecycle"
   },
   "researchArtifacts": {
     "compareTitle": "리비전 비교",
@@ -479,8 +482,12 @@
     "quickActions": "빠른 작업",
     "browseAllExamples": "모든 예시 보기",
     "featured": "추천 예시",
-    "actions": { "title": "Actions" },
-    "knowledge": { "title": "Knowledge" },
+    "actions": {
+      "title": "Actions"
+    },
+    "knowledge": {
+      "title": "Knowledge"
+    },
     "skills": {
       "title": "What this system can do",
       "searchPlaceholder": "Search capabilities…",
@@ -2918,26 +2925,18 @@
   },
   "researchLab": {
     "miningNoHypothesis": "Stopped before proposing anything; no hypothesis was recorded",
-
     "conditions": "Conditions",
-
     "rerun": "Rerun",
-
     "jobId": "Job",
     "createdAt": "Created",
-
     "miningJobs": "Mining history",
     "miningJobsHint": "Start one by asking in the conversation; progress appears here",
     "miningEmpty": "No mining jobs yet.",
     "rounds": "Rounds",
-
     "recentJobs": "Recent jobs",
-
     "streamLost": "Lost the live connection to the job. Refresh to see the result.",
-
     "miningObjective": "Additional instruction (optional)",
     "miningObjectivePlaceholder": "e.g. avoid momentum variants that only change the window; prefer accounting-quality logic",
-
     "factor_mining": "Factor mining",
     "miningUniverse": "Universe",
     "miningRounds": "Rounds",
@@ -2956,7 +2955,6 @@
     "theme": "Theme",
     "icMean": "IC mean",
     "icPositive": "IC positive ratio",
-
     "title": "리서치 실험실",
     "cost_sensitivity": "거래 비용",
     "walk_forward": "표본 외 검증",

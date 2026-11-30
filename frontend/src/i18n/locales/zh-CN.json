@@ -40,6 +40,7 @@
       "pixelOffice": "规划和分配研究任务。分配任务不会启动执行；职级只是标签，不授予交易权限。",
       "paperTrading": "使用模拟资金测试每日交易，不向券商发送订单。结果不含现金分红，不代表总回报。",
       "researchArtifacts": "跨会话保存并复用有证据支持的分析。",
+      "pipelineGuide": "从研究假设到实盘的十二个阶段，以及本系统覆盖到哪一步。",
       "researchLab": "检验交易成本、锁定参数的样本外表现、因子定义和已保存的研究证据。",
       "dataCatalog": "查看有哪些数据源可用、各自覆盖哪些市场与频率。"
     },
@@ -56,7 +57,8 @@
       "paperTrading": "仅结算已完成的日线。策略只读取此前数据，在执行日收盘价成交。请等正常收市后 30 分钟；不会自动安排后台执行。",
       "researchArtifacts": "搜索历史分析，展开任意修订，或添加新证据创建关联修订。旧结论保持不变。",
       "researchLab": "检验交易成本、锁定参数的样本外表现、因子定义和已保存的研究证据。",
-      "dataCatalog": "先看能力矩阵确认数据源与频率，再看市场回退顺序；下载数据用第三个页签，临时取数用第四个页签。"
+      "dataCatalog": "先看能力矩阵确认数据源与频率，再看市场回退顺序；下载数据用第三个页签，临时取数用第四个页签。",
+      "pipelineGuide": "先看十二个阶段的整体关系，再点开某一步查看要做什么、本系统覆盖到哪。箭头只表示逻辑关系，不代表系统会自动执行。"
     }
   },
   "layout": {
@@ -90,6 +92,7 @@
     "pixelOffice": "像素办公室",
     "paperTrading": "模拟交易",
     "researchArtifacts": "研究资料",
+    "pipelineGuide": "策略生命周期",
     "researchLab": "研究实验室",
     "dataCatalog": "数据目录"
   },
@@ -479,8 +482,12 @@
     "quickActions": "快捷操作",
     "browseAllExamples": "浏览全部示例",
     "featured": "精选示例",
-    "actions": { "title": "可执行动作" },
-    "knowledge": { "title": "系统知识" },
+    "actions": {
+      "title": "可执行动作"
+    },
+    "knowledge": {
+      "title": "系统知识"
+    },
     "skills": {
       "title": "系统现有能力",
       "searchPlaceholder": "搜索能力…",
@@ -2918,26 +2925,18 @@
   },
   "researchLab": {
     "miningNoHypothesis": "这一轮到提案前就中断了，没有留下假设",
-
     "conditions": "条件",
-
     "rerun": "重跑",
-
     "jobId": "任务",
     "createdAt": "时间",
-
     "miningJobs": "挖掘记录",
     "miningJobsHint": "在对话里说「帮我挖一批因子」即可发起，这里查看进度",
     "miningEmpty": "还没有挖掘任务。",
     "rounds": "轮次",
-
     "recentJobs": "最近任务",
-
     "streamLost": "与后台的实时连接已断开，请刷新页面查看结果。",
-
     "miningObjective": "补充说明（可选）",
     "miningObjectivePlaceholder": "例如：不要只换窗口的动量变体；优先考虑财报质量类逻辑",
-
     "factor_mining": "因子挖掘",
     "miningUniverse": "股票池",
     "miningRounds": "轮次",
@@ -2956,7 +2955,6 @@
     "theme": "主题",
     "icMean": "IC 均值",
     "icPositive": "IC 正比例",
-
     "title": "研究实验室",
     "cost_sensitivity": "交易成本",
     "walk_forward": "样本外验证",

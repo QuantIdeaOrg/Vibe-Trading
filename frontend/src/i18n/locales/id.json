@@ -47,7 +47,8 @@
       "paperTrading": "Uji transaksi harian dengan dana virtual. Tidak ada pesanan yang dikirim ke broker. Hasil tidak mencakup dividen tunai dan bukan imbal hasil total.",
       "researchArtifacts": "Simpan dan gunakan kembali analisis berbasis bukti antarsesi.",
       "researchLab": "Periksa biaya, parameter terkunci di luar sampel, rumus faktor, dan bukti tersimpan.",
-      "dataCatalog": "See which data sources are available and what markets and intervals each covers."
+      "dataCatalog": "See which data sources are available and what markets and intervals each covers.",
+      "pipelineGuide": "The twelve stages from research hypothesis to live trading, and what this system covers."
     },
     "instructions": {
       "reports": "Minta asisten melakukan backtest strategi terlebih dahulu, lalu buka hasilnya di sini. Unduh PDF dan dokumen yang dibuat di chat dari percakapan asal.",
@@ -62,7 +63,8 @@
       "paperTrading": "Hanya candle harian yang selesai dapat diproses. Strategi membaca hari sebelumnya dan dieksekusi pada penutupan hari eksekusi. Tunggu 30 menit setelah penutupan reguler; tidak ada eksekusi otomatis yang dijadwalkan.",
       "researchArtifacts": "Cari analisis sebelumnya, buka revisi apa pun, atau buat revisi tertaut dengan bukti baru. Kesimpulan lama tetap tidak berubah.",
       "researchLab": "Periksa biaya, parameter terkunci di luar sampel, rumus faktor, dan bukti tersimpan.",
-      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview.",
+      "pipelineGuide": "Read the twelve stages first, then open one to see what it involves and how much of it this system covers. Arrows show logical dependency, not automatic execution."
     }
   },
   "layout": {
@@ -97,7 +99,8 @@
     "paperTrading": "Trading simulasi",
     "researchArtifacts": "Artefak riset",
     "researchLab": "Laboratorium riset",
-    "dataCatalog": "Data Catalog"
+    "dataCatalog": "Data Catalog",
+    "pipelineGuide": "Strategy lifecycle"
   },
   "researchArtifacts": {
     "compareTitle": "Perbandingan revisi",
@@ -485,8 +488,12 @@
     "quickActions": "Aksi cepat",
     "browseAllExamples": "Lihat semua contoh",
     "featured": "Contoh pilihan",
-    "actions": { "title": "Actions" },
-    "knowledge": { "title": "Knowledge" },
+    "actions": {
+      "title": "Actions"
+    },
+    "knowledge": {
+      "title": "Knowledge"
+    },
     "skills": {
       "title": "What this system can do",
       "searchPlaceholder": "Search capabilities…",
@@ -2918,26 +2925,18 @@
   },
   "researchLab": {
     "miningNoHypothesis": "Stopped before proposing anything; no hypothesis was recorded",
-
     "conditions": "Conditions",
-
     "rerun": "Rerun",
-
     "jobId": "Job",
     "createdAt": "Created",
-
     "miningJobs": "Mining history",
     "miningJobsHint": "Start one by asking in the conversation; progress appears here",
     "miningEmpty": "No mining jobs yet.",
     "rounds": "Rounds",
-
     "recentJobs": "Recent jobs",
-
     "streamLost": "Lost the live connection to the job. Refresh to see the result.",
-
     "miningObjective": "Additional instruction (optional)",
     "miningObjectivePlaceholder": "e.g. avoid momentum variants that only change the window; prefer accounting-quality logic",
-
     "factor_mining": "Factor mining",
     "miningUniverse": "Universe",
     "miningRounds": "Rounds",
@@ -2956,7 +2955,6 @@
     "theme": "Theme",
     "icMean": "IC mean",
     "icPositive": "IC positive ratio",
-
     "title": "Laboratorium riset",
     "cost_sensitivity": "Biaya eksekusi",
     "walk_forward": "Validasi di luar sampel",

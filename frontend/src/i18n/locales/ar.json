@@ -41,7 +41,8 @@
       "paperTrading": "اختبر التداول اليومي بأموال افتراضية. لا تُرسل أوامر إلى الوسيط. النتائج تستثني التوزيعات النقدية ولا تمثل العائد الإجمالي.",
       "researchArtifacts": "احفظ التحليلات المدعومة بالأدلة وأعد استخدامها عبر الجلسات.",
       "researchLab": "اختبر التكاليف ومعلمات خارج العينة المثبتة وتعريفات العوامل والأدلة المحفوظة.",
-      "dataCatalog": "See which data sources are available and what markets and intervals each covers."
+      "dataCatalog": "See which data sources are available and what markets and intervals each covers.",
+      "pipelineGuide": "The twelve stages from research hypothesis to live trading, and what this system covers."
     },
     "instructions": {
       "reports": "اطلب أولاً من المساعد اختبار استراتيجية تاريخياً، ثم افتح نتائجها هنا. نزّل ملفات PDF والمستندات المنشأة في الدردشة من المحادثة الأصلية.",
@@ -56,7 +57,8 @@
       "paperTrading": "تُستخدم الشموع اليومية المكتملة فقط. تقرأ الاستراتيجيات بيانات الأيام السابقة وتنفذ بسعر إغلاق يوم التنفيذ. انتظر 30 دقيقة بعد الإغلاق المعتاد؛ لا تُجدول أي عمليات تلقائية.",
       "researchArtifacts": "ابحث في التحليلات السابقة وافتح أي مراجعة أو أنشئ مراجعة مرتبطة بأدلة جديدة. تبقى الاستنتاجات السابقة دون تغيير.",
       "researchLab": "اختبر التكاليف ومعلمات خارج العينة المثبتة وتعريفات العوامل والأدلة المحفوظة.",
-      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview.",
+      "pipelineGuide": "Read the twelve stages first, then open one to see what it involves and how much of it this system covers. Arrows show logical dependency, not automatic execution."
     }
   },
   "layout": {
@@ -91,7 +93,8 @@
     "paperTrading": "التداول التجريبي",
     "researchArtifacts": "مخرجات البحث",
     "researchLab": "مختبر الأبحاث",
-    "dataCatalog": "Data Catalog"
+    "dataCatalog": "Data Catalog",
+    "pipelineGuide": "Strategy lifecycle"
   },
   "researchArtifacts": {
     "compareTitle": "مقارنة المراجعات",
@@ -479,8 +482,12 @@
     "quickActions": "إجراءات سريعة",
     "browseAllExamples": "تصفح جميع الأمثلة",
     "featured": "أمثلة مختارة",
-    "actions": { "title": "Actions" },
-    "knowledge": { "title": "Knowledge" },
+    "actions": {
+      "title": "Actions"
+    },
+    "knowledge": {
+      "title": "Knowledge"
+    },
     "skills": {
       "title": "What this system can do",
       "searchPlaceholder": "Search capabilities…",
@@ -2918,26 +2925,18 @@
   },
   "researchLab": {
     "miningNoHypothesis": "Stopped before proposing anything; no hypothesis was recorded",
-
     "conditions": "Conditions",
-
     "rerun": "Rerun",
-
     "jobId": "Job",
     "createdAt": "Created",
-
     "miningJobs": "Mining history",
     "miningJobsHint": "Start one by asking in the conversation; progress appears here",
     "miningEmpty": "No mining jobs yet.",
     "rounds": "Rounds",
-
     "recentJobs": "Recent jobs",
-
     "streamLost": "Lost the live connection to the job. Refresh to see the result.",
-
     "miningObjective": "Additional instruction (optional)",
     "miningObjectivePlaceholder": "e.g. avoid momentum variants that only change the window; prefer accounting-quality logic",
-
     "factor_mining": "Factor mining",
     "miningUniverse": "Universe",
     "miningRounds": "Rounds",
@@ -2956,7 +2955,6 @@
     "theme": "Theme",
     "icMean": "IC mean",
     "icPositive": "IC positive ratio",
-
     "title": "مختبر الأبحاث",
     "cost_sensitivity": "تكاليف التنفيذ",
     "walk_forward": "اختبار خارج العينة",

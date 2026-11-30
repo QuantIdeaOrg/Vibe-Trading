@@ -37,6 +37,7 @@
       "agent": "Ask a research question or describe a strategy in your own words.",
       "reports": "Review and compare completed backtests.",
       "researchArtifacts": "Save and reuse evidence-backed analyses across sessions.",
+      "pipelineGuide": "The twelve stages from research hypothesis to live trading, and what this system covers.",
       "portfolio": "See balances and holdings across connected accounts.",
       "alphaZoo": "Explore stock-selection signals and evaluate their historical performance.",
       "optionsLab": "Build option strategies, explore payoff and risk, and browse US option chains.",
@@ -62,7 +63,8 @@
       "pixelOffice": "Plan and assign research tasks. Assignment does not start execution; ranks are labels and grant no trading permissions.",
       "paperTrading": "Only completed daily bars can settle. Strategies see prior days only and fill at the execution day’s close. Wait until 30 minutes after the regular market close; no background execution is scheduled.",
       "researchLab": "Test trading costs, frozen out-of-sample parameters, factor definitions and saved research evidence.",
-      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview."
+      "dataCatalog": "Check the capability matrix for sources and intervals, then the per-market fallback order. Use the third tab to download, the fourth to fetch a one-off preview.",
+      "pipelineGuide": "Read the twelve stages first, then open one to see what it involves and how much of it this system covers. Arrows show logical dependency, not automatic execution."
     }
   },
   "layout": {
@@ -72,6 +74,7 @@
     "scheduled": "Scheduled research",
     "reports": "Backtest reports",
     "researchArtifacts": "Research artifacts",
+    "pipelineGuide": "Strategy lifecycle",
     "portfolio": "Account holdings",
     "alphaZoo": "Factor research",
     "settings": "Settings",
@@ -485,8 +488,12 @@
     "quickActions": "Quick actions",
     "browseAllExamples": "Browse all examples",
     "featured": "Featured examples",
-    "actions": { "title": "Actions" },
-    "knowledge": { "title": "Knowledge" },
+    "actions": {
+      "title": "Actions"
+    },
+    "knowledge": {
+      "title": "Knowledge"
+    },
     "skills": {
       "title": "What this system can do",
       "searchPlaceholder": "Search capabilities…",
@@ -2918,26 +2925,18 @@
   },
   "researchLab": {
     "miningNoHypothesis": "Stopped before proposing anything; no hypothesis was recorded",
-
     "conditions": "Conditions",
-
     "rerun": "Rerun",
-
     "jobId": "Job",
     "createdAt": "Created",
-
     "miningJobs": "Mining history",
     "miningJobsHint": "Start one by asking in the conversation; progress appears here",
     "miningEmpty": "No mining jobs yet.",
     "rounds": "Rounds",
-
     "recentJobs": "Recent jobs",
-
     "streamLost": "Lost the live connection to the job. Refresh to see the result.",
-
     "miningObjective": "Additional instruction (optional)",
     "miningObjectivePlaceholder": "e.g. avoid momentum variants that only change the window; prefer accounting-quality logic",
-
     "factor_mining": "Factor mining",
     "miningUniverse": "Universe",
     "miningRounds": "Rounds",
@@ -2956,7 +2955,6 @@
     "theme": "Theme",
     "icMean": "IC mean",
     "icPositive": "IC positive ratio",
-
     "title": "Research Lab",
     "cost_sensitivity": "Execution costs",
     "walk_forward": "Out-of-sample testing",
